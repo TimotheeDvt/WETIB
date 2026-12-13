@@ -20,7 +20,7 @@ PLAN.zones = [
   { id : "stvictoire_1_distrib", type : "distribution", name : "Ste Victoire 1",
     points : [[507,350],[513,397],[547,394],[543,361]]
   },
-  { id: "bleu", type : "couchages", name: "Bleu", note: "Champ bleu · 65 × 20 m", tentes: 40, color: "#3b82f6", labelAt : [360, 300], group: "bleu",
+  { id: "bleu", type : "couchages", name: "Rouge", note: "Champ bleu · 65 × 20 m", tentes: 40, color: "#ef4444", labelAt : [360, 300], group: "rouge",
     points :  [[309,239],[286,268],[312,297],[339,312],[364,325],[379,332],[399,318],[420,330],[432,307],[413,307],[383,288],[354,264],[321,233]]
   },
   { id : "stvictoire_1", type : "couchages", name : "AEC", note: "Sainte-Victoire 1 · Arc-en-ciel",
@@ -47,25 +47,25 @@ PLAN.zones = [
   { id : "entree", type : "entree", name : "Entrée",
     points : [[99,36],[111,31],[113,38],[100,39]]
   },
-  { id : "puit_1", type : "distribution", name : "Puit 1", note: "Bouffe", group: "rouge", color: "#14b8a6",
+  { id : "puit_1", type : "distribution", name : "Puit 1", note: "Bouffe", group: "bleu", color: "#14b8a6",
     points : [[374,381],[372,398],[413,430],[423,408],[414,397]]
   },
-  { id : "puit_2", type : "couchages", name : "Puit 2", tentes: 7, group: "rouge",
+  { id : "puit_2", type : "couchages", name : "Puit 2", tentes: 7, group: "bleu",
     points : [[340,354],[372,377],[370,401],[415,435],[403,460],[331,394]]
   },
-  { id : "puit_3", type : "couchages", name : "Puit 3", tentes: 6, group: "rouge",
+  { id : "puit_3", type : "couchages", name : "Puit 3", tentes: 6, group: "bleu",
     points : [[390,494],[320,420],[329,393],[403,462]]
   },
-  { id : "puit_4", type : "couchages", name : "Puit 4", tentes: 7, group: "rouge",
+  { id : "puit_4", type : "couchages", name : "Puit 4", tentes: 7, group: "bleu",
     points : [[389,496],[319,423],[314,437],[338,488],[367,537]]
   },
-  { id : "puit_et_1", type : "couchages", name : "Puit Etendu 1", tentes: 9, group: "rouge",
+  { id : "puit_et_1", type : "couchages", name : "Puit Etendu 1", tentes: 9, group: "bleu",
     points : [[260,309],[253,330],[324,382],[340,345]]
   },
-  { id : "puit_et_2", type : "couchages", name : "Puit Etendu 2", tentes: 7, group: "rouge",
+  { id : "puit_et_2", type : "couchages", name : "Puit Etendu 2", tentes: 7, group: "bleu",
     points : [[251,334],[235,356],[311,426],[320,382]]
   },
-  { id : "puit_super_et", type : "couchages", name : "Puit Super Etendu", note: "Dessus grillage", tentes: 7, group: "rouge",
+  { id : "puit_super_et", type : "couchages", name : "Puit Super Etendu", note: "Dessus grillage", tentes: 7, group: "bleu",
     points : [[311,457],[310,514],[330,563],[360,541],[330,483]]
   },
   { id: "orange", type : "couchages", name: "Orange", note: "Sainte-Baume : sous-bois bas 15 tentes · champ 53 × 25 m 35 tentes · ligne élec 10 tentes · chemin 10 tentes", tentes: 70, color: "#f97316", group: "orange",
