@@ -1,6 +1,7 @@
 /* Zones (polygones colorés)
    Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
-   color (optionnel) : remplace la couleur du type, ex. color: "#e11d48" */
+   group (optionnel) : rattache la zone à une super-zone (data/groups.js), qui lui donne sa couleur
+   color (optionnel) : couleur propre à la zone, prioritaire sur group et type, ex. color: "#e11d48" */
 PLAN.zones = [
   // Exemple :
   { id: "plaine_1", type: "animation", name: "Animation 1",
@@ -15,22 +16,22 @@ PLAN.zones = [
   { id: "parking_1", type: "parking", name: "Parking",
     points: [[122,116],[157,76],[266,167],[271,187],[274,219],[266,235],[190,179]]
   },
-  { id : "bleu", type : "couchages", name : "Bleus", color: "BLUE",
-    points : [[311,233],[290,259],[362,323],[392,318],[422,328],[427,310],[355,253],[329,227]]
-  },
+  // { id : "bleu", type : "couchages", name : "Bleus", group: "bleu",
+  //   points : [[311,233],[290,259],[362,323],[392,318],[422,328],[427,310],[355,253],[329,227]]
+  // },
   { id : "stvictoire_1", type : "couchages", name : "AEC",
     points : [[502,316],[511,383],[545,397],[539,308]]
   },
-  { id : "stvictoire_2", type : "couchages", name : "Farfa", color : "LIGHTGREEN",
+  { id : "stvictoire_2", type : "couchages", name : "Farfa", group: "farfa",
     points : [[544,306],[551,395],[594,390],[594,305]]
   },
-  { id : "stvictoire_3", type : "couchages", name : "Orga", color : "violet",
+  { id : "stvictoire_3", type : "couchages", name : "Orga", group: "orga",
     points : [[595,306],[598,388],[644,407],[643,302]]
   },
-  { id : "stvictoire_4", type : "couchages", name : "Orga", color : "violet",
+  { id : "stvictoire_4", type : "couchages", name : "Orga", group: "orga",
     points : [[647,298],[648,405],[687,404],[684,306]]
   },
-  { id : "orga_1", type : "logistique", name : "Orga", color : "violet",
+  { id : "orga_1", type : "logistique", name : "Orga", group: "orga",
     points : [[507,422],[482,449],[526,483],[548,469],[537,438]]
   },
   { id : "orga_2", type : "logistique", name : "Parking Logistique",
@@ -39,35 +40,32 @@ PLAN.zones = [
   { id : "entree", type : "entree", name : "Entrée",
     points : [[99,36],[111,31],[113,38],[100,39]]
   },
-  { id : "puit_1", type : "intendance", name : "Puit 1", color : "RED",
+  { id : "puit_1", type : "intendance", name : "Puit 1", group: "rouge",
     points : [[398,391],[394,407],[418,424],[431,406]]
   },
-  { id : "puit_2", type : "couchages", name : "Puit 2", color : "RED",
+  { id : "puit_2", type : "couchages", name : "Puit 2", group: "rouge",
     points : [[393,412],[382,428],[413,448],[417,428]]
   },
-  { id : "puit_3", type : "couchages", name : "Puit 3", color : "RED",
+  { id : "puit_3", type : "couchages", name : "Puit 3", group: "rouge",
     points : [[380,431],[369,449],[399,477],[412,450]]
   },
-  { id : "puit_4", type : "couchages", name : "Puit 4", color : "RED",
+  { id : "puit_4", type : "couchages", name : "Puit 4", group: "rouge",
     points : [[368,455],[342,479],[369,531],[397,480]]
   },
-  { id : "puit_et_1", type : "couchages", name : "Puit Etendu 1", color : "RED",
+  { id : "puit_et_1", type : "couchages", name : "Puit Etendu 1", group: "rouge",
     points : [[260,309],[253,330],[324,382],[340,345]]
   },
-  { id : "puit_et_2", type : "couchages", name : "Puit Etendu 2", color : "RED",
+  { id : "puit_et_2", type : "couchages", name : "Puit Etendu 2", group: "rouge",
     points : [[251,334],[235,356],[311,426],[320,382]]
   },
-  { id : "puit_super_et", type : "couchages", name : "Puit Super Etendu", color : "RED",
+  { id : "puit_super_et", type : "couchages", name : "Puit Super Etendu", group: "rouge",
     points : [[311,457],[310,514],[330,563],[360,541],[330,483]]
   },
-  // { id : "puit", type : "couchages", name : "Rouge", color : "RED",
-  //   points : [[257,301],[253,325],[230,367],[308,437],[305,511],[327,560],[369,538],[421,423],[435,406],[393,386],[339,353]]
+  // { id: "stbaume_champs", type: "couchages", name: "Orange", group: "orange",
+  //   points: [[297,436],[233,372],[202,464],[143,569],[135,591],[163,608],[156,651],[270,692],[317,726],[322,659],[314,575],[301,514],[305,447]]
   // },
-  { id: "stbaume_champs", type: "couchages", name: "Orange", color: "ORANGE",
-    points: [[297,436],[233,372],[202,464],[143,569],[135,591],[163,608],[156,651],[270,692],[317,726],[322,659],[314,575],[301,514],[305,447]]
-  },
-  { id : "garlaban", type : "couchages", name : "Compa", color : "DARKGREEN",
-    points : [[430,425],[378,531],[433,642],[539,507]]
+  { id : "garlaban", type : "couchages", name : "Compa", group: "vert",
+    points : [[438,479],[472,496],[485,510],[482,535],[474,549],[448,555],[418,536],[424,512]]
   },
 ];
 
