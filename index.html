@@ -319,6 +319,7 @@ function pathD(pts, smooth) {
   }
   return d;
 }
+const showArea = () => PLAN.display.surfaces !== false; // bouton « Surfaces » : masque les m² partout
 const fmtArea = (px2) => {
   const m2 = Math.abs(px2) * mpp() ** 2;
   return m2 >= 10000 ? (m2 / 10000).toFixed(2).replace(".", ",") + " ha" : "≈ " + Math.round(m2 / 50) * 50 + " m²";
@@ -376,9 +377,9 @@ function render() {
     const g = S("g", { class: "zone", id: "zone-" + z.id }, gZ);
     S("polygon", { points: z.points.map((p) => p.join(",")).join(" "), fill: color, stroke: color }, g);
     const area = polyArea(z.points);
-    attachTip(g, `<b>${z.name}</b><div class="t">${grp ? grp.name + (grp.note ? ` (${grp.note})` : "") + " · " : ""}${t.label} · ${fmtArea(area)}${z.tentes ? ` · ${z.tentes} tentes` : ""}</div>${z.note ? `<div>${z.note}</div>` : ""}`);
+    attachTip(g, `<b>${z.name}</b><div class="t">${grp ? grp.name + (grp.note ? ` (${grp.note})` : "") + " · " : ""}${t.label}${showArea() ? ` · ${fmtArea(area)}` : ""}${z.tentes ? ` · ${z.tentes} tentes` : ""}</div>${z.note ? `<div>${z.note}</div>` : ""}`);
     const [cx, cy] = z.labelAt || centroid(z.points);
-    const subText = z.sub || (PLAN.display.surfaces ? fmtArea(area) : null);
+    const subText = z.sub || (showArea() ? fmtArea(area) : null);
     const lg = keepSize(gL, cx, cy);
     S("text", { class: "lbl lbl-zone", y: subText ? -5 : 0 }, lg).textContent = z.name;
     if (subText) S("text", { class: "lbl lbl-sub", y: 8 }, lg).textContent = subText;
@@ -516,7 +517,7 @@ function renderLegend() {
   const campArea = PLAN.zones.filter((z) => z.type === "couchages").reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
   $("legend").innerHTML = `
     ${usedG.length ? "<h2>Super-zones</h2>" : ""}
-    <ul class="legend-list">${usedG.map(({ g, n, area, tentes }) => `<li>${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${tentes ? tentes + " tentes · " : ""}${fmtArea(area)}</span></li>`).join("")}</ul>
+    <ul class="legend-list">${usedG.map(({ g, n, area, tentes }) => `<li>${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes ? tentes + " tentes" : "", showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
     <h2>Espaces</h2>
     <ul class="legend-list">${usedZ.map(([k, t]) => `<li>${swatchZone(t.color)}<span>${t.label}</span><span class="count">${count(plainZones, k) > 1 ? "×" + count(plainZones, k) : ""}</span></li>`).join("")}
       <li>${swatchHatch()}<span>Zone interdite</span></li></ul>
@@ -526,7 +527,7 @@ function renderLegend() {
     <ul class="legend-list poi-grid">${usedP.map(([k, t]) => `<li>${swatchPoi(t)}<span>${t.label}</span><span class="count">×${count(PLAN.pois, k)}</span></li>`).join("")}</ul>
     ${PLAN.notes.length ? "<h2>À confirmer</h2>" : ""}
     <ul class="notes">${PLAN.notes.map((n) => `<li>${n}</li>`).join("")}</ul>
-    <div class="foot">${PLAN.meta.version}<br>${campArea ? `Surface couchages : ${fmtArea(campArea)} · ` : ""}Nord en haut · Fond : photo satellite</div>`;
+    <div class="foot">${PLAN.meta.version}<br>${campArea && showArea() ? `Surface couchages : ${fmtArea(campArea)} · ` : ""}Nord en haut · Fond : photo satellite</div>`;
 }
 
 /* --- boutons de calques --- */
