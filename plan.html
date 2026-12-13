@@ -35,12 +35,12 @@ const PLAN = {
   display: {
     photo:           true,   // photo satellite de fond
     zones:           true,   // polygones colorés
+    superZones:      true,   // contours et noms des super-zones (data/groups.js)
     chemins:         true,   // routes, pistes, chemins
-    pointsInteret:   false,   // pictos (eau, sanitaires...)
+    pointsInteret:   true,   // pictos (eau, sanitaires...)
     zonesInterdites: true,   // hachures rouges
     etiquettes:      false,   // noms des zones et étiquettes libres
     surfaces:        false,   // surface (m²) sous le nom des zones
-    superZones:      true,   // contours et noms des super-zones (data/groups.js)
     legende:         true,   // panneau de légende à droite
   },
 
@@ -68,7 +68,7 @@ const PLAN = {
     entree:     { icon: "ℹ️", label: "entree",              color: "#2563eb" },
     secours:     { icon: "⛑️", label: "Secours",              color: "#dc2626" },
     parking:     { icon: "🅿️", label: "Parking",              color: "#475569" },
-    nourriture:  { icon: "🍽️", label: "Distribution",         color: "#ea580c" },
+    distribution:  { icon: "🍽️", label: "Distribution",         color: "#ea580c" },
     eau:         { icon: "💧", label: "Point d'eau",          color: "#0284c7" },
     sanitaires:  { icon: "🚻", label: "Sanitaires",           color: "#0891b2" },
     electricite: { icon: "⚡", label: "Électricité",          color: "#ca8a04" },
