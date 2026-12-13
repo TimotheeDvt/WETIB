@@ -16,11 +16,14 @@ PLAN.zones = [
   { id: "parking_1", type: "parking", name: "Parking",
     points: [[122,116],[157,76],[266,167],[271,187],[274,219],[266,235],[190,179]]
   },
+  { id : "stvictoire_1_distrib", type : "intendance", name : "Ste Victoire 1",
+    points : [[507,350],[513,397],[547,394],[543,361]]
+  },
   { id: "bleu", type : "couchages", name: "Bleu", color: "#3b82f6", labelAt : [360, 300], group: "bleu",
     points :  [[309,239],[286,268],[312,297],[339,312],[364,325],[379,332],[399,318],[420,330],[432,307],[413,307],[383,288],[354,264],[321,233]]
   },
   { id : "stvictoire_1", type : "couchages", name : "AEC",
-    points : [[502,316],[511,383],[545,397],[539,308]]
+    points : [[502,318],[539,308],[542,359],[506,349]]
   },
   { id : "stvictoire_2", type : "couchages", name : "Farfa", group: "farfa",
     points : [[544,306],[551,395],[594,390],[594,305]]
