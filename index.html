@@ -146,6 +146,7 @@ const PLAN = {
   .legend-list svg { flex: none; }
   .legend-list .count { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
   .poi-grid { grid-template-columns: 1fr 1fr; }
+  .gnote { display: block; color: var(--muted); font-size: 11px; line-height: 1.2; }
   .notes { margin: 0; padding-left: 16px; color: #475569; font-size: 12px; line-height: 1.45; }
   .notes li + li { margin-top: 4px; }
   .foot { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
@@ -375,7 +376,7 @@ function render() {
     const g = S("g", { class: "zone", id: "zone-" + z.id }, gZ);
     S("polygon", { points: z.points.map((p) => p.join(",")).join(" "), fill: color, stroke: color }, g);
     const area = polyArea(z.points);
-    attachTip(g, `<b>${z.name}</b><div class="t">${grp ? grp.name + " · " : ""}${t.label} · ${fmtArea(area)}</div>${z.note ? `<div>${z.note}</div>` : ""}`);
+    attachTip(g, `<b>${z.name}</b><div class="t">${grp ? grp.name + (grp.note ? ` (${grp.note})` : "") + " · " : ""}${t.label} · ${fmtArea(area)}${z.tentes ? ` · ${z.tentes} tentes` : ""}</div>${z.note ? `<div>${z.note}</div>` : ""}`);
     const [cx, cy] = z.labelAt || centroid(z.points);
     const subText = z.sub || (PLAN.display.surfaces ? fmtArea(area) : null);
     const lg = keepSize(gL, cx, cy);
@@ -507,14 +508,15 @@ function renderLegend() {
   const usedG = PLAN.groups.map((g) => {
     const members = PLAN.zones.filter((z) => z.group === g.id);
     const area = members.reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
-    return { g, n: members.length, area };
+    const tentes = members.reduce((s, z) => s + (z.tentes || 0), 0);
+    return { g, n: members.length, area, tentes };
   }).filter((x) => x.n);
   const usedC = Object.entries(PLAN.pathTypes).filter(([k]) => count(PLAN.paths, k));
   const usedP = Object.entries(PLAN.poiTypes).filter(([k]) => count(PLAN.pois, k));
   const campArea = PLAN.zones.filter((z) => z.type === "couchages").reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
   $("legend").innerHTML = `
     ${usedG.length ? "<h2>Super-zones</h2>" : ""}
-    <ul class="legend-list">${usedG.map(({ g, n, area }) => `<li>${swatchZone(g.color)}<span>${g.name}</span><span class="count">${n > 1 ? "×" + n + " · " : ""}${fmtArea(area)}</span></li>`).join("")}</ul>
+    <ul class="legend-list">${usedG.map(({ g, n, area, tentes }) => `<li>${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${tentes ? tentes + " tentes · " : ""}${fmtArea(area)}</span></li>`).join("")}</ul>
     <h2>Espaces</h2>
     <ul class="legend-list">${usedZ.map(([k, t]) => `<li>${swatchZone(t.color)}<span>${t.label}</span><span class="count">${count(plainZones, k) > 1 ? "×" + count(plainZones, k) : ""}</span></li>`).join("")}
       <li>${swatchHatch()}<span>Zone interdite</span></li></ul>
