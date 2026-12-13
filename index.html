@@ -439,11 +439,13 @@ function render() {
   // points d'intérêt
   for (const p of PLAN.pois) {
     const t = PLAN.poiTypes[p.type];
-    const g = keepSize(gP, p.x, p.y);
+    if (!t) { console.warn(`Point "${p.name}" : type inconnu "${p.type}"`); continue; }
+    const [x, y] = p.point || [p.x, p.y]; // point: [x, y]  (ancien format x:, y: accepté)
+    const g = keepSize(gP, x, y);
     g.classList.add("poi");
     S("circle", { r: 10.5, fill: "#fff", stroke: t.color, "stroke-width": 2.5, filter: "url(#shadow)" }, g);
     S("text", { "font-size": 11.5, "text-anchor": "middle", "dominant-baseline": "central", y: 0.8 }, g).textContent = t.icon;
-    attachTip(g, `<b>${t.icon} ${p.name}</b><div class="t">${t.label} · (${p.x}, ${p.y})</div>${p.note ? `<div>${p.note}</div>` : ""}`);
+    attachTip(g, `<b>${t.icon} ${p.name}</b><div class="t">${t.label} · [${x}, ${y}]</div>${p.note ? `<div>${p.note}</div>` : ""}`);
   }
 
   // étiquettes libres
