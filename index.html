@@ -16,7 +16,11 @@ const PLAN = {
   meta: {
     title: "WETIB",
     // subtitle: "Rassemblement SGDF · 3 jours · 1 500 participants",
-    version: "v2 — fond de plan",
+    version: "v3",
+    date: "",                // ex. "Mars 2027" — affiché dans le pied de légende (vide = date du jour)
+    // Contacts d'urgence : affichés dans la légende et à l'impression
+    contacts: [
+    ],
   },
 
   image: {
@@ -66,7 +70,9 @@ const PLAN = {
 
   /* ---------- Types de points d'intérêt ---------- */
   poiTypes: {
-    entree:     { icon: "ℹ️", label: "entree",              color: "#2563eb" },
+    entree:      { icon: "ℹ️", label: "Entrée / accueil",     color: "#2563eb" },
+    rassemblement: { icon: "🚩", label: "Point de rassemblement (évacuation)", color: "#16a34a" },
+    stockage:    { icon: "📦", label: "Stockage matériel",    color: "#78716c" },
     secours:     { icon: "⛑️", label: "Secours",              color: "#dc2626" },
     parking:     { icon: "🅿️", label: "Parking",              color: "#475569" },
     distribution:  { icon: "🍽️", label: "Distribution",         color: "#ea580c" },
@@ -155,6 +161,18 @@ const PLAN = {
   .zone polygon, .forbidden polygon { vector-effect: non-scaling-stroke; }
   .zone polygon { fill-opacity: .35; stroke-width: 1.8; transition: fill-opacity .15s; }
   .zone:hover polygon { fill-opacity: .55; }
+  /* mise en évidence depuis la légende */
+  .zone, .zone-label, .group-el, .poi { transition: opacity .15s; }
+  #plan.focus .zone:not(.hl), #plan.focus .zone-label:not(.hl), #plan.focus .group-el:not(.hl) { opacity: .15; }
+  #plan.focus .zone.hl polygon { fill-opacity: .6; stroke-width: 3; }
+  .legend-list li.clickable { cursor: pointer; border-radius: 6px; margin: 0 -6px; padding: 1px 6px; }
+  .legend-list li.clickable:hover { background: #f1f5f9; }
+  .legend-list li.active { background: #e2e8f0; font-weight: 600; }
+  .legend-list li.muted { opacity: .4; }
+  .contacts { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12px; }
+  .contacts li { display: flex; justify-content: space-between; gap: 8px; }
+  .contacts b { font-variant-numeric: tabular-nums; }
+  @media print { .legend-list li.clickable { margin: 0; padding: 0; } .legend-list li.active { background: none; } }
   .group-casing, .group-outline { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; pointer-events: none; }
   .group-casing { stroke: rgba(0,0,0,.55); stroke-width: 5; }
   .group-outline { stroke-width: 2.5; stroke-dasharray: 9 5; }
@@ -374,13 +392,15 @@ function render() {
     const t = PLAN.zoneTypes[z.type] || { label: z.type, color: "#fff" };
     const grp = groupOf(z);
     const color = z.color || grp?.color || t.color;
-    const g = S("g", { class: "zone", id: "zone-" + z.id }, gZ);
+    // mise en évidence depuis la légende : par super-zone (data-group) ou par type (data-ztype)
+    const g = S("g", { class: "zone hl-target", id: "zone-" + z.id, "data-group": grp?.id, "data-ztype": z.type }, gZ);
     S("polygon", { points: z.points.map((p) => p.join(",")).join(" "), fill: color, stroke: color }, g);
     const area = polyArea(z.points);
     attachTip(g, `<b>${z.name}</b><div class="t">${grp ? grp.name + (grp.note ? ` (${grp.note})` : "") + " · " : ""}${t.label}${showArea() ? ` · ${fmtArea(area)}` : ""}${z.tentes ? ` · ${z.tentes} tentes` : ""}</div>${z.note ? `<div>${z.note}</div>` : ""}`);
     const [cx, cy] = z.labelAt || centroid(z.points);
     const subText = z.sub || (showArea() ? fmtArea(area) : null);
     const lg = keepSize(gL, cx, cy);
+    lg.classList.add("zone-label", "hl-target"); lg.dataset.ztype = z.type; if (grp) lg.dataset.group = grp.id;
     S("text", { class: "lbl lbl-zone", y: subText ? -5 : 0 }, lg).textContent = z.name;
     if (subText) S("text", { class: "lbl lbl-sub", y: 8 }, lg).textContent = subText;
   }
@@ -392,8 +412,9 @@ function render() {
     const members = PLAN.zones.filter((z) => z.group === grp.id);
     if (grp.points) {
       const pts = grp.points.map((p) => p.join(",")).join(" ");
-      S("polygon", { class: "group-casing", points: pts }, gS);
-      S("polygon", { class: "group-outline", points: pts, stroke: grp.color }, gS);
+      const og = S("g", { class: "group-el hl-target", "data-group": grp.id }, gS);
+      S("polygon", { class: "group-casing", points: pts }, og);
+      S("polygon", { class: "group-outline", points: pts, stroke: grp.color }, og);
     }
     let pos = grp.labelAt || (grp.points ? centroid(grp.points) : null);
     if (!pos && members.length > 1) { // centre des zones membres, pondéré par la surface
@@ -401,7 +422,11 @@ function render() {
       for (const z of members) { const a = Math.abs(polyArea(z.points)), [cx, cy] = centroid(z.points); A += a; X += cx * a; Y += cy * a; }
       pos = [X / A, Y / A];
     }
-    if (pos) S("text", { class: "lbl lbl-group", fill: grp.color }, keepSize(gSL, pos[0], pos[1])).textContent = grp.name.toUpperCase();
+    if (pos) {
+      const lg = keepSize(gSL, pos[0], pos[1]);
+      lg.classList.add("group-el", "hl-target"); lg.dataset.group = grp.id;
+      S("text", { class: "lbl lbl-group", fill: grp.color }, lg).textContent = grp.name.toUpperCase();
+    }
   }
 
   // zones interdites (leurs noms restent dans ce calque pour être au-dessus des hachures,
@@ -445,7 +470,7 @@ function render() {
     if (!t) { console.warn(`Point "${p.name}" : type inconnu "${p.type}"`); continue; }
     const [x, y] = p.point || [p.x, p.y]; // point: [x, y]  (ancien format x:, y: accepté)
     const g = keepSize(gP, x, y);
-    g.classList.add("poi");
+    g.classList.add("poi"); g.dataset.type = p.type;
     S("circle", { r: 10.5, fill: "#fff", stroke: t.color, "stroke-width": 2.5, filter: "url(#shadow)" }, g);
     S("text", { "font-size": 11.5, "text-anchor": "middle", "dominant-baseline": "central", y: 0.8 }, g).textContent = t.icon;
     attachTip(g, `<b>${t.icon} ${p.name}</b><div class="t">${t.label} · [${x}, ${y}]</div>${p.note ? `<div>${p.note}</div>` : ""}`);
@@ -461,6 +486,7 @@ function render() {
 
   applyView();
   renderLegend();
+  applyFocus(); applyPoiFilter();
 }
 
 /* --- flèche du nord + échelle --- */
@@ -503,9 +529,7 @@ function swatchPoi(t) {
 }
 function renderLegend() {
   const count = (arr, type) => arr.filter((x) => x.type === type).length;
-  // types : seulement les zones qui affichent vraiment la couleur de leur type
-  const plainZones = PLAN.zones.filter((z) => !z.color && !groupOf(z));
-  const usedZ = Object.entries(PLAN.zoneTypes).filter(([k]) => count(plainZones, k));
+  const usedZ = Object.entries(PLAN.zoneTypes).filter(([k]) => count(PLAN.zones, k));
   const usedG = PLAN.groups.map((g) => {
     const members = PLAN.zones.filter((z) => z.group === g.id);
     const area = members.reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
@@ -517,17 +541,55 @@ function renderLegend() {
   const campArea = PLAN.zones.filter((z) => z.type === "couchages").reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
   $("legend").innerHTML = `
     ${usedG.length ? "<h2>\"Villages\"</h2>" : ""}
-    <ul class="legend-list">${usedG.map(({ g, n, area, tentes }) => `<li>${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes ? tentes + " tentes" : "", showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
+    <ul class="legend-list">${usedG.map(({ g, n, area, tentes }) => `<li class="clickable" data-fk="g:${g.id}">${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes ? tentes + " tentes" : "", showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
     <h2>Espaces</h2>
-    <ul class="legend-list">${usedZ.map(([k, t]) => `<li>${swatchZone(t.color)}<span>${t.label}</span><span class="count">${count(plainZones, k) > 1 ? "×" + count(plainZones, k) : ""}</span></li>`).join("")}
+    <ul class="legend-list">${usedZ.map(([k, t]) => `<li class="clickable" data-fk="t:${k}">${swatchZone(t.color)}<span>${t.label}</span><span class="count">${count(PLAN.zones, k) > 1 ? "×" + count(PLAN.zones, k) : ""}</span></li>`).join("")}
       <li>${swatchHatch()}<span>Zone interdite</span></li></ul>
     ${usedC.length ? "<h2>Circulations</h2>" : ""}
     <ul class="legend-list">${usedC.map(([, t]) => `<li>${swatchLine(t)}<span>${t.label}</span></li>`).join("")}</ul>
     ${usedP.length ? `<h2>Points d'intérêt</h2>` : ""}
-    <ul class="legend-list poi-grid">${usedP.map(([k, t]) => `<li>${swatchPoi(t)}<span>${t.label}</span><span class="count">×${count(PLAN.pois, k)}</span></li>`).join("")}</ul>
+    <ul class="legend-list poi-grid">${usedP.map(([k, t]) => `<li class="clickable" data-poi="${k}">${swatchPoi(t)}<span>${t.label}</span><span class="count">×${count(PLAN.pois, k)}</span></li>`).join("")}</ul>
     ${PLAN.notes.length ? "<h2>À confirmer</h2>" : ""}
     <ul class="notes">${PLAN.notes.map((n) => `<li>${n}</li>`).join("")}</ul>
-    <div class="foot">${PLAN.meta.version}<br>${campArea && showArea() ? `Surface couchages : ${fmtArea(campArea)} · ` : ""}Nord en haut · Fond : photo satellite</div>`;
+    ${(PLAN.meta.contacts || []).length ? `<h2>Contacts d'urgence</h2>
+    <ul class="contacts">${PLAN.meta.contacts.map((c) => `<li><span>${c.label}</span><b>${c.value}</b></li>`).join("")}</ul>` : ""}
+    <div class="foot">${PLAN.meta.version} · ${PLAN.meta.date || new Date().toLocaleDateString("fr-FR")}<br>${campArea && showArea() ? `Surface couchages : ${fmtArea(campArea)} · ` : ""}Nord en haut · Fond : photo satellite</div>`;
+}
+
+/* --- légende interactive ---
+   Survol d'une super-zone ou d'un type d'espace : mise en évidence sur le plan.
+   Clic : fige la mise en évidence (re-clic pour annuler).
+   Clic sur un type de point d'intérêt : n'affiche que ce type (re-clic pour tout afficher). */
+let lockedFocus = null, hoverFocus = null, poiSolo = null;
+function applyFocus() {
+  const fk = hoverFocus || lockedFocus;
+  $("plan").classList.toggle("focus", !!fk);
+  const [kind, id] = fk ? fk.split(":") : [];
+  for (const el of document.querySelectorAll("#plan .hl-target"))
+    el.classList.toggle("hl", !!fk && (kind === "g" ? el.dataset.group === id : el.dataset.ztype === id));
+  for (const li of document.querySelectorAll("#legend li[data-fk]")) li.classList.toggle("active", li.dataset.fk === lockedFocus);
+}
+function applyPoiFilter() {
+  for (const el of document.querySelectorAll("#plan .poi")) el.style.display = poiSolo && el.dataset.type !== poiSolo ? "none" : "";
+  for (const li of document.querySelectorAll("#legend li[data-poi]")) {
+    li.classList.toggle("active", li.dataset.poi === poiSolo);
+    li.classList.toggle("muted", !!poiSolo && li.dataset.poi !== poiSolo);
+  }
+}
+function initLegend() {
+  const lg = $("legend");
+  lg.addEventListener("mouseover", (e) => {
+    const li = e.target.closest("li[data-fk]");
+    const fk = li ? li.dataset.fk : null;
+    if (fk !== hoverFocus) { hoverFocus = fk; applyFocus(); }
+  });
+  lg.addEventListener("mouseleave", () => { hoverFocus = null; applyFocus(); });
+  lg.addEventListener("click", (e) => {
+    const li = e.target.closest("li[data-fk], li[data-poi]");
+    if (!li) return;
+    if (li.dataset.fk) { lockedFocus = lockedFocus === li.dataset.fk ? null : li.dataset.fk; applyFocus(); }
+    else { poiSolo = poiSolo === li.dataset.poi ? null : li.dataset.poi; applyPoiFilter(); }
+  });
 }
 
 /* --- boutons de calques --- */
@@ -758,6 +820,7 @@ document.addEventListener("DOMContentLoaded", () => {
   render();
   initEdit();
   initZoom();
+  initLegend();
 });
 </script>
 
