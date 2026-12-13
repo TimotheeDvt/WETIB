@@ -2,6 +2,8 @@
    Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E. */
 PLAN.pois = [
   { type: "eau", x: 563, y: 305, name: "Point d'eau" },
+  { type: "eau", x: 500, y: 410, name: "Point d'eau" },
+  { type: "eau", x: 233, y: 544, name: "Point d'eau" },
   // { type: "electricite", x: 506, y: 346, name: "Arrivée électrique" },
   { type: "parking", x: 194, y: 148, name: "Parking" },
   { type: "scene", x: 477, y: 341, name: "Scène" },
