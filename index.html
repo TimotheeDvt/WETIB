@@ -516,7 +516,7 @@ function renderLegend() {
   const usedP = Object.entries(PLAN.poiTypes).filter(([k]) => count(PLAN.pois, k));
   const campArea = PLAN.zones.filter((z) => z.type === "couchages").reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
   $("legend").innerHTML = `
-    ${usedG.length ? "<h2>Super-zones</h2>" : ""}
+    ${usedG.length ? "<h2>\"Villages\"</h2>" : ""}
     <ul class="legend-list">${usedG.map(({ g, n, area, tentes }) => `<li>${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes ? tentes + " tentes" : "", showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
     <h2>Espaces</h2>
     <ul class="legend-list">${usedZ.map(([k, t]) => `<li>${swatchZone(t.color)}<span>${t.label}</span><span class="count">${count(plainZones, k) > 1 ? "×" + count(plainZones, k) : ""}</span></li>`).join("")}
@@ -534,7 +534,7 @@ function renderLegend() {
 const LAYERS = [
   { id: "photo", key: "photo", label: "Photo" },
   { id: "zones", key: "zones", label: "Zones" },
-  { id: "super-zones", also: ["super-zones-labels"], key: "superZones", label: "Super-zones" },
+  { id: "super-zones", also: ["super-zones-labels"], key: "superZones", label: "\"Villages\"" },
   { id: "chemins", key: "chemins", label: "Chemins" },
   { id: "points-interet", key: "pointsInteret", label: "Points d'intérêt" },
   { id: "zones-interdites", key: "zonesInterdites", label: "Zones interdites" },
