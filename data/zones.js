@@ -41,6 +41,9 @@ PLAN.zones = [
   { id : "cuisine", type : "intendance", name : "Intendance",
     points : [[532,450],[543,458],[524,486],[509,478],[523,458],[531,460]]
   },
+  { id : "emmargement", type : "logistique", name : "Emmargement", note: "Emmargement",
+    points : [[285,203],[269,246],[286,262],[311,233]]
+  },
   { id : "orga_2", type : "logistique", name : "Parking Logistique",
     points : [[544,472],[529,484],[554,502],[562,494]]
   },
