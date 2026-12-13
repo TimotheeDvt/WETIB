@@ -189,6 +189,17 @@ const PLAN = {
   .lbl-sub  { font-size: 9px; font-weight: 500; fill: #e2e8f0; stroke: rgba(15,23,42,.85); stroke-width: 3px; }
   .lbl-forbidden { fill: #fff; stroke: #7f1d1d; }
   .lbl-free { stroke: rgba(0,0,0,.6); stroke-width: 3px; font-weight: 600; letter-spacing: .05em; }
+  #editPanel .tools button.on { background: #fbbf24; color: #1c1917; font-weight: 700; }
+  #editPanel button.dirty { background: #b45309; }
+  #edit-handles .sel-outline { fill: none; stroke: #fff; stroke-width: 1.5; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+  #edit-handles .vtx { fill: #fff; stroke: #111; vector-effect: non-scaling-stroke; stroke-width: 1.5; cursor: grab; }
+  #edit-handles .vtx:hover { fill: #fbbf24; }
+  #edit-handles .ring { fill: transparent; stroke: #fbbf24; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
+  #edit-handles .mid { fill: rgba(255,255,255,.55); stroke: #111; vector-effect: non-scaling-stroke; stroke-width: 1; cursor: copy; }
+  #edit-handles .mid:hover { fill: #fbbf24; }
+  .map.tool-move svg { cursor: default; }
+  .map.tool-move [data-coll] { cursor: move; }
+  .map.tool-move .group-outline { pointer-events: stroke; }
   #edition circle { fill: #fbbf24; stroke: #000; stroke-width: 1; }
   #edition polyline { fill: rgba(251,191,36,.15); stroke: #fbbf24; stroke-width: 1.5; stroke-dasharray: 4 3; }
   #edition text { font-size: 9px; font-weight: 700; fill: #000; stroke: #fbbf24; stroke-width: 3px; paint-order: stroke; }
@@ -232,7 +243,7 @@ const PLAN = {
     header { padding: 0 0 3mm; border: 0; }
     .titles h1 { font-size: 24pt; }
     .titles p { font-size: 13pt; }
-    .toolbar, #tip, #cursorTip, #editPanel, #edition { display: none !important; }
+    .toolbar, #tip, #cursorTip, #editPanel, #edition, #edit-handles { display: none !important; }
     main { padding: 0; gap: 8mm; grid-template-columns: auto 1fr; break-inside: avoid; }
     .map { max-width: none; width: auto; box-shadow: none; border-radius: 0; }
     .map svg { height: 240mm; width: auto; }
@@ -267,6 +278,7 @@ const PLAN = {
       <g id="zones-interdites"></g>    <!-- au-dessus de tout (avec leurs noms) -->
       <g id="habillage"></g>
       <g id="edition"></g>
+      <g id="edit-handles"></g>
     </svg>
   </div>
   <aside id="legend"></aside>
@@ -276,15 +288,27 @@ const PLAN = {
 <div id="cursorTip" hidden></div>
 <div id="editPanel" hidden>
   <h3>✎ Mode édition</h3>
-  <div>Curseur : <b id="cursorXY">–</b></div>
-  <div>Dernier clic : <b id="lastXY">–</b> <span id="segLen" class="help"></span></div>
-  <code id="ptsOut">[]</code>
-  <div class="row">
-    <button id="btnCopy">Copier les points</button>
-    <button id="btnUndo">Annuler (⌫)</button>
-    <button id="btnClear">Effacer</button>
+  <div class="row tools">
+    <button id="toolTrace" class="on">✚ Tracer (T)</button>
+    <button id="toolMove">✥ Déplacer (D)</button>
   </div>
-  <p class="help">Chaque clic ajoute un point (aussi affiché dans la console F12). Copiez la liste dans <i>points:</i> d'une zone ou d'un chemin. Échap ou E pour quitter.</p>
+  <div>Curseur : <b id="cursorXY">–</b></div>
+  <div id="traceBox">
+    <div>Dernier clic : <b id="lastXY">–</b> <span id="segLen" class="help"></span></div>
+    <code id="ptsOut">[]</code>
+    <div class="row">
+      <button id="btnCopy">Copier les points</button>
+      <button id="btnUndo">Annuler (⌫)</button>
+      <button id="btnClear">Effacer</button>
+    </div>
+    <p class="help">Chaque clic ajoute un point (aussi affiché dans la console F12). Copiez la liste dans <i>points:</i> d'une zone ou d'un chemin. Échap ou E pour quitter.</p>
+  </div>
+  <div id="moveBox" hidden>
+    <div>Sélection : <b id="selInfo">aucune</b></div>
+    <div class="row" id="copyFiles"></div>
+    <p class="help">Clic sur un élément : le sélectionner · glisser un sommet ou un point · glisser l'élément : le déplacer en entier · petit rond au milieu d'un côté : ajouter un sommet · double-clic sur un sommet : le supprimer · Ctrl+Z : annuler · Échap : désélectionner.<br>
+    Puis « Copier data/….js » et collez à la place de tout le contenu du fichier.</p>
+  </div>
 </div>
 
 <script>
@@ -389,11 +413,12 @@ function render() {
 
   // zones
   for (const z of PLAN.zones) {
+    if (z.hidden) continue;
     const t = PLAN.zoneTypes[z.type] || { label: z.type, color: "#fff" };
     const grp = groupOf(z);
     const color = z.color || grp?.color || t.color;
     // mise en évidence depuis la légende : par super-zone (data-group) ou par type (data-ztype)
-    const g = S("g", { class: "zone hl-target", id: "zone-" + z.id, "data-group": grp?.id, "data-ztype": z.type }, gZ);
+    const g = S("g", { class: "zone hl-target", id: "zone-" + z.id, "data-group": grp?.id, "data-ztype": z.type, "data-coll": "zones", "data-idx": PLAN.zones.indexOf(z) }, gZ);
     S("polygon", { points: z.points.map((p) => p.join(",")).join(" "), fill: color, stroke: color }, g);
     const area = polyArea(z.points);
     attachTip(g, `<b>${z.name}</b><div class="t">${grp ? grp.name + (grp.note ? ` (${grp.note})` : "") + " · " : ""}${t.label}${showArea() ? ` · ${fmtArea(area)}` : ""}${z.tentes ? ` · ${z.tentes} tentes` : ""}</div>${z.note ? `<div>${z.note}</div>` : ""}`);
@@ -409,10 +434,10 @@ function render() {
   const gS = $("super-zones"), gSL = $("super-zones-labels");
   gS.innerHTML = ""; gSL.innerHTML = "";
   for (const grp of PLAN.groups) {
-    const members = PLAN.zones.filter((z) => z.group === grp.id);
+    const members = PLAN.zones.filter((z) => z.group === grp.id && !z.hidden);
     if (grp.points) {
       const pts = grp.points.map((p) => p.join(",")).join(" ");
-      const og = S("g", { class: "group-el hl-target", "data-group": grp.id }, gS);
+      const og = S("g", { class: "group-el hl-target", "data-group": grp.id, "data-coll": "groups", "data-idx": PLAN.groups.indexOf(grp) }, gS);
       S("polygon", { class: "group-casing", points: pts }, og);
       S("polygon", { class: "group-outline", points: pts, stroke: grp.color }, og);
     }
@@ -433,7 +458,8 @@ function render() {
   // et sont masqués avec le bouton « Étiquettes » via la classe .forbidden-labels)
   const gFP = S("g", {}, gF), gFL = S("g", { class: "forbidden-labels" }, gF);
   for (const z of PLAN.forbidden) {
-    const g = S("g", { class: "forbidden", id: "interdit-" + z.id }, gFP);
+    if (z.hidden) continue;
+    const g = S("g", { class: "forbidden", id: "interdit-" + z.id, "data-coll": "forbidden", "data-idx": PLAN.forbidden.indexOf(z) }, gFP);
     S("polygon", { points: z.points.map((p) => p.join(",")).join(" ") }, g);
     attachTip(g, `<b>⛔ ${z.name}</b>${z.sub ? `<div class="t">${z.sub}</div>` : ""}${z.note ? `<div>${z.note}</div>` : ""}`);
     const [cx, cy] = z.labelAt || centroid(z.points);
@@ -451,13 +477,14 @@ function render() {
     layerOf[type] = { casings: S("g", { class: "casings" }, lt), strokes: S("g", { class: "strokes" }, lt) };
   }
   for (const p of PLAN.paths) {
+    if (p.hidden) continue;
     if (!layerOf[p.type]) { console.warn(`Chemin "${p.id}" : type inconnu "${p.type}"`); continue; }
     const { casings, strokes } = layerOf[p.type];
     const t = PLAN.pathTypes[p.type];
     const d = pathD(p.points, p.smooth);
     const common = { d, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" };
     S("path", { ...common, stroke: t.casing, "stroke-width": t.stripes ? t.width : t.width + 2.4, "stroke-opacity": t.stripes ? 1 : p.type === "pieton" ? 0.6 : 0.9 }, casings);
-    const g = S("g", { id: "chemin-" + p.id }, strokes);
+    const g = S("g", { id: "chemin-" + p.id, "data-coll": "paths", "data-idx": PLAN.paths.indexOf(p) }, strokes);
     S("path", { ...common, stroke: t.color, "stroke-width": t.width, "stroke-dasharray": t.dash, "stroke-linecap": t.stripes ? "butt" : "round" }, g);
     // zone de survol plus large
     S("path", { ...common, stroke: "transparent", "stroke-width": 12 }, g);
@@ -466,11 +493,12 @@ function render() {
 
   // points d'intérêt
   for (const p of PLAN.pois) {
+    if (p.hidden) continue;
     const t = PLAN.poiTypes[p.type];
     if (!t) { console.warn(`Point "${p.name}" : type inconnu "${p.type}"`); continue; }
     const [x, y] = p.point || [p.x, p.y]; // point: [x, y]  (ancien format x:, y: accepté)
     const g = keepSize(gP, x, y);
-    g.classList.add("poi"); g.dataset.type = p.type;
+    g.classList.add("poi"); g.dataset.type = p.type; g.dataset.coll = "pois"; g.dataset.idx = PLAN.pois.indexOf(p);
     S("circle", { r: 10.5, fill: "#fff", stroke: t.color, "stroke-width": 2.5, filter: "url(#shadow)" }, g);
     S("text", { "font-size": 11.5, "text-anchor": "middle", "dominant-baseline": "central", y: 0.8 }, g).textContent = t.icon;
     attachTip(g, `<b>${t.icon} ${p.name}</b><div class="t">${t.label} · [${x}, ${y}]</div>${p.note ? `<div>${p.note}</div>` : ""}`);
@@ -528,10 +556,10 @@ function swatchPoi(t) {
   return `<svg width="22" height="22"><circle cx="11" cy="11" r="9.5" fill="#fff" stroke="${t.color}" stroke-width="2.2"/><text x="11" y="12" font-size="10.5" text-anchor="middle" dominant-baseline="central">${t.icon}</text></svg>`;
 }
 function renderLegend() {
-  const count = (arr, type) => arr.filter((x) => x.type === type).length;
+  const count = (arr, type) => arr.filter((x) => x.type === type && !x.hidden).length;
   const usedZ = Object.entries(PLAN.zoneTypes).filter(([k]) => count(PLAN.zones, k));
   const usedG = PLAN.groups.map((g) => {
-    const members = PLAN.zones.filter((z) => z.group === g.id);
+    const members = PLAN.zones.filter((z) => z.group === g.id && !z.hidden);
     const area = members.reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
     const tentes = members.reduce((s, z) => s + (z.tentes || 0), 0);
     return { g, n: members.length, area, tentes };
@@ -680,6 +708,7 @@ function applyView() {
   }
   $("mapWrap").classList.toggle("zoomed", zoomK() < 0.999);
   drawClicks();
+  drawHandles();
 }
 const groupOf = (z) => z.group && PLAN.groups.find((g) => g.id === z.group);
 
@@ -710,10 +739,13 @@ function initZoom() {
 
   let start = null;
   svg.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.button !== 1) return; // clic gauche ou molette
+    if (e.button === 1) e.preventDefault();          // pas de défilement automatique du navigateur
     start = { cx: e.clientX, cy: e.clientY, x: view.x, y: view.y, id: e.pointerId };
     dragged = false;
   });
+  // certains navigateurs lancent le défilement auto au mousedown molette
+  svg.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
   svg.addEventListener("pointermove", (e) => {
     if (!start) return;
     const dx = e.clientX - start.cx, dy = e.clientY - start.cy;
@@ -759,6 +791,7 @@ function setEdit(on) {
   tip.hidden = true;
   if (!on) $("cursorTip").hidden = true;
   if (on) console.log("%cMode édition activé — cliquez sur le plan.", "color:#b45309;font-weight:bold");
+  setTool(tool);
   drawClicks();
 }
 function drawClicks() {
@@ -781,6 +814,13 @@ function initEdit() {
   const svg = $("plan");
   svg.addEventListener("click", (e) => {
     if (!editMode || dragged) return;
+    if (tool === "move") {
+      // le clic qui suit un appui sur un élément (ou une poignée) ne désélectionne pas :
+      // avec la capture du pointeur, sa cible est le <svg> et non l'élément
+      if (editPressed) { editPressed = false; editMoved = false; return; }
+      if (!e.target.closest("[data-coll], #edit-handles")) select(null);
+      return;
+    }
     const p = svgPoint(e);
     clicks.push(p);
     console.log(`[${p[0]}, ${p[1]}]`, " | tous les points :", JSON.stringify(clicks));
@@ -800,6 +840,7 @@ function initEdit() {
   });
   svg.addEventListener("mouseleave", () => ($("cursorTip").hidden = true));
   $("btnClear").onclick = () => { clicks = []; drawClicks(); };
+  initMoveTool();
   $("btnUndo").onclick = () => { clicks.pop(); drawClicks(); };
   $("btnCopy").onclick = async () => {
     try { await navigator.clipboard.writeText($("ptsOut").textContent); $("btnCopy").textContent = "Copié ✓"; }
@@ -810,9 +851,207 @@ function initEdit() {
     if (e.target.closest("input,textarea")) return;
     if (e.key === "e" || e.key === "E") setEdit(!editMode);
     else if (e.key === "0") resetView();
-    else if (editMode && e.key === "Escape") setEdit(false);
-    else if (editMode && (e.key === "Backspace" || (e.key === "z" && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); clicks.pop(); drawClicks(); }
+    else if (editMode && e.key === "Escape") { if (tool === "move" && sel) select(null); else setEdit(false); }
+    else if (editMode && (e.key === "t" || e.key === "T")) setTool("trace");
+    else if (editMode && (e.key === "d" || e.key === "D")) setTool("move");
+    else if (editMode && tool === "move" && e.key === "z" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undoEdit(); }
+    else if (editMode && tool === "trace" && (e.key === "Backspace" || (e.key === "z" && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); clicks.pop(); drawClicks(); }
   });
+}
+
+/* --- édition à la souris (outil « Déplacer ») --- */
+let tool = "trace", sel = null, editDrag = null, editMoved = false, editPressed = false;
+const undoStack = [], dirty = new Set();
+const COLL_LABEL = { zones: "Zone", groups: "Super-zone", forbidden: "Zone interdite", paths: "Chemin", pois: "Point" };
+
+function setTool(t) {
+  tool = t;
+  $("toolTrace").classList.toggle("on", t === "trace");
+  $("toolMove").classList.toggle("on", t === "move");
+  $("traceBox").hidden = t !== "trace";
+  $("moveBox").hidden = t !== "move";
+  $("mapWrap").classList.toggle("tool-move", editMode && t === "move");
+  if (t !== "move") select(null);
+  updateCopyButtons();
+}
+// points éditables de la sélection (un point d'intérêt = un seul point)
+function selPts() {
+  if (!sel) return null;
+  return sel.coll === "pois" ? [sel.item.point] : sel.item.points;
+}
+function select(coll, item) {
+  sel = coll ? { coll, item } : null;
+  if (sel && coll === "pois" && !item.point) { item.point = [item.x, item.y]; delete item.x; delete item.y; }
+  $("selInfo").textContent = sel ? `${COLL_LABEL[coll]} « ${item.name || item.id || item.type} » (data/${coll}.js)` : "aucune";
+  updateCopyButtons();
+  drawHandles();
+}
+function drawHandles() {
+  const g = $("edit-handles"); g.innerHTML = "";
+  if (!editMode || tool !== "move" || !sel) return;
+  const pts = selPts(), k = zoomK();
+  if (sel.coll === "pois") {
+    S("circle", { class: "ring", cx: pts[0][0], cy: pts[0][1], r: 14 * k, "data-vi": 0 }, g);
+    return;
+  }
+  const closed = sel.coll !== "paths";
+  S(closed ? "polygon" : "polyline", { class: "sel-outline", points: pts.map((p) => p.join(",")).join(" ") }, g);
+  const n = pts.length;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    S("circle", { class: "mid", cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, r: 3 * k, "data-mi": i }, g);
+  }
+  pts.forEach((p, i) => S("circle", { class: "vtx", cx: p[0], cy: p[1], r: 4.5 * k, "data-vi": i }, g));
+}
+function markDirty() { dirty.add(sel.coll); updateCopyButtons(); }
+function pushUndo() {
+  undoStack.push({ coll: sel.coll, item: sel.item, prev: JSON.parse(JSON.stringify(selPts())) });
+  if (undoStack.length > 100) undoStack.shift();
+}
+function undoEdit() {
+  const u = undoStack.pop();
+  if (!u) return;
+  if (u.coll === "pois") u.item.point = u.prev[0]; else u.item.points = u.prev;
+  dirty.add(u.coll);
+  select(u.coll, u.item);
+  render();
+}
+function initMoveTool() {
+  const svg = $("plan");
+  $("toolTrace").onclick = () => setTool("trace");
+  $("toolMove").onclick = () => setTool("move");
+  // enregistré avant le zoom : prend la main sur le glisser (sinon la vue se déplace)
+  svg.addEventListener("pointerdown", (e) => {
+    if (!editMode || tool !== "move" || e.button !== 0) return;
+    const [x, y] = svgPointRaw(e).map(Math.round);
+    const h = e.target.closest("#edit-handles [data-vi], #edit-handles [data-mi]");
+    if (h) {
+      pushUndo();
+      let i = +(h.dataset.vi ?? -1);
+      if (h.dataset.mi != null) { i = +h.dataset.mi + 1; selPts().splice(i, 0, [x, y]); markDirty(); render(); }
+      editDrag = { type: "vertex", i };
+    } else {
+      const f = e.target.closest("[data-coll]");
+      if (!f) return; // vide : laisse le glisser déplacer la vue
+      const item = PLAN[f.dataset.coll][+f.dataset.idx];
+      if (!sel || sel.item !== item) select(f.dataset.coll, item);
+      pushUndo();
+      editDrag = { type: "move", start: [x, y], orig: JSON.parse(JSON.stringify(selPts())) };
+    }
+    editMoved = false; editPressed = true;
+    e.stopImmediatePropagation(); e.preventDefault();
+    try { svg.setPointerCapture(e.pointerId); } catch {}
+  }, { capture: true });
+  svg.addEventListener("pointermove", (e) => {
+    if (!editDrag) return;
+    const [x, y] = svgPointRaw(e).map(Math.round);
+    const pts = selPts();
+    if (editDrag.type === "vertex") {
+      const p = pts[editDrag.i];
+      if (p[0] === x && p[1] === y) return;
+      p[0] = x; p[1] = y;
+    } else {
+      const dx = x - editDrag.start[0], dy = y - editDrag.start[1];
+      if (!editMoved && !dx && !dy) return;
+      editDrag.orig.forEach((o, j) => { pts[j][0] = o[0] + dx; pts[j][1] = o[1] + dy; });
+    }
+    editMoved = true;
+    markDirty();
+    render();
+  });
+  const end = () => {
+    if (!editDrag) return;
+    if (!editMoved && editDrag.type === "move") undoStack.pop(); // simple clic : rien n'a bougé
+    editDrag = null;
+  };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+  // double-clic sur un sommet : suppression
+  svg.addEventListener("dblclick", (e) => {
+    if (!editMode || tool !== "move" || !sel || sel.coll === "pois") return;
+    const h = e.target.closest("#edit-handles [data-vi]");
+    if (!h) return;
+    const pts = selPts(), min = sel.coll === "paths" ? 2 : 3;
+    if (pts.length <= min) return;
+    pushUndo();
+    pts.splice(+h.dataset.vi, 1);
+    markDirty();
+    render();
+  });
+  addEventListener("beforeunload", (e) => { if (dirty.size) { e.preventDefault(); e.returnValue = ""; } });
+}
+function updateCopyButtons() {
+  const box = $("copyFiles"); if (!box) return;
+  const colls = [...new Set([...(sel ? [sel.coll] : []), ...dirty])];
+  box.innerHTML = colls.length ? "" : `<span class="help">Sélectionnez un élément pour pouvoir copier son fichier.</span>`;
+  for (const c of colls) {
+    const b = document.createElement("button");
+    b.textContent = `📋 Copier data/${c}.js${dirty.has(c) ? " •" : ""}`;
+    b.title = dirty.has(c) ? "Modifié, pas encore copié" : "";
+    b.classList.toggle("dirty", dirty.has(c));
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(serializeFile(c)); dirty.delete(c); b.textContent = "Copié ✓ — collez dans le fichier"; b.classList.remove("dirty"); }
+      catch { b.textContent = "Copie impossible (voir console)"; console.log(serializeFile(c)); }
+      setTimeout(updateCopyButtons, 1600);
+    };
+    box.appendChild(b);
+  }
+}
+
+/* --- génération des fichiers data/*.js (copie dans le presse-papier) ---
+   Les lignes commentées (//) ne peuvent pas être conservées : utilisez  hidden: true  pour masquer un élément. */
+const FILE_HEADERS = {
+  zones: `/* Zones (polygones colorés)
+   Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
+   group (optionnel) : rattache la zone à une super-zone (data/groups.js), qui lui donne sa couleur
+   note (optionnel) : texte affiché au survol · tentes (optionnel) : nombre de tentes, additionné par super-zone
+   color (optionnel) : couleur propre à la zone, prioritaire sur group et type, ex. color: "#e11d48"
+   hidden (optionnel) : true = élément masqué (plutôt que de le commenter) */`,
+  groups: `/* Super-zones (unités) : regroupent plusieurs zones sous une même couleur.
+   Dans data/zones.js, ajoutez  group: "rouge"  à une zone pour l'y rattacher.
+   - color   : couleur appliquée à toutes les zones du groupe
+               (une zone peut toujours la remplacer avec son propre color)
+   - points  : (optionnel) contour englobant, dessiné en pointillés
+   - note    : (optionnel) texte affiché dans la légende et au survol des zones membres
+   - labelAt : (optionnel) [x,y] position du nom de la super-zone
+   Sans points, le nom est placé au centre des zones membres (s'il y en a plusieurs). */`,
+  forbidden: `/* Zones interdites (hachures rouges)
+   Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
+   hidden (optionnel) : true = élément masqué (plutôt que de le commenter) */`,
+  paths: `/* Chemins (smooth: courbe lissée passant par les points)
+   Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
+   hidden (optionnel) : true = élément masqué (plutôt que de le commenter) */`,
+  pois: `/* Points d'intérêt
+   Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
+   Format : { type: "eau", point: [x, y], name: "…", note: "…" }
+   hidden (optionnel) : true = élément masqué (plutôt que de le commenter) */`,
+};
+const FILE_FOOTERS = {
+  zones: `
+/*
+  { id : "id", type : "type", name : "name",
+    points : [[0, 0], [10, 10]]
+  },
+*/
+`,
+};
+function serKey(k) { return /^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k); }
+function serVal(v) {
+  if (Array.isArray(v)) {
+    if (v.length && v.every(Array.isArray)) return "[" + v.map((p) => `[${p.join(",")}]`).join(",") + "]";
+    return "[" + v.map(serVal).join(", ") + "]";
+  }
+  if (v && typeof v === "object") return "{ " + Object.entries(v).map(([k, x]) => `${serKey(k)}: ${serVal(x)}`).join(", ") + " }";
+  return typeof v === "string" ? JSON.stringify(v) : String(v);
+}
+function serItem(o) {
+  const { points, ...rest } = o;
+  const s = "  { " + Object.entries(rest).map(([k, v]) => `${serKey(k)}: ${serVal(v)}`).join(", ");
+  return points ? s + ",\n    points: " + serVal(points) + " }," : s + " },";
+}
+function serializeFile(coll) {
+  return (FILE_HEADERS[coll] ? FILE_HEADERS[coll] + "\n" : "") +
+    `PLAN.${coll} = [\n` + PLAN[coll].map(serItem).join("\n") + "\n];\n" + (FILE_FOOTERS[coll] || "");
 }
 
 document.addEventListener("DOMContentLoaded", () => {
