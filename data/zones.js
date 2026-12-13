@@ -16,7 +16,7 @@ PLAN.zones = [
   { id: "parking_1", type: "parking", name: "Parking",
     points: [[122,116],[157,76],[266,167],[271,187],[274,219],[266,235],[190,179]]
   },
-  { id : "stvictoire_1_distrib", type : "intendance", name : "Ste Victoire 1",
+  { id : "stvictoire_1_distrib", type : "distribution", name : "Ste Victoire 1",
     points : [[507,350],[513,397],[547,394],[543,361]]
   },
   { id: "bleu", type : "couchages", name: "Bleu", color: "#3b82f6", labelAt : [360, 300], group: "bleu",
@@ -34,8 +34,11 @@ PLAN.zones = [
   { id : "stvictoire_4", type : "couchages", name : "Orga", group: "orga",
     points : [[647,298],[648,405],[687,404],[684,306]]
   },
-  { id : "orga_1", type : "logistique", name : "Orga", group: "orga",
-    points : [[507,422],[482,449],[526,483],[548,469],[537,438]]
+  { id : "orga_1", type : "logistique", name : "Orga",
+    points : [[484,450],[488,458],[491,467],[509,478],[522,457],[529,458],[531,434],[506,423]]
+  },
+  { id : "cuisine", type : "intendance", name : "Intendance",
+    points : [[532,450],[543,458],[524,486],[509,478],[523,458],[531,460]]
   },
   { id : "orga_2", type : "logistique", name : "Parking Logistique",
     points : [[544,472],[529,484],[554,502],[562,494]]
@@ -43,7 +46,7 @@ PLAN.zones = [
   { id : "entree", type : "entree", name : "Entrée",
     points : [[99,36],[111,31],[113,38],[100,39]]
   },
-  { id : "puit_1", type : "intendance", name : "Puit 1", group: "rouge",
+  { id : "puit_1", type : "distribution", name : "Puit 1", group: "rouge", color: "#14b8a6",
     points : [[374,381],[372,398],[413,430],[423,408],[414,397]]
   },
   { id : "puit_2", type : "couchages", name : "Puit 2", group: "rouge",
@@ -66,6 +69,9 @@ PLAN.zones = [
   },
   { id: "orange", type : "couchages", name: "Orange", color: "#f97316", group: "orange",
     points: [[297,436],[233,372],[202,464],[143,569],[135,591],[163,608],[156,651],[270,692],[317,726],[322,659],[314,575],[301,514],[305,447]]
+  },
+  { id : "distribution-orange", type : "distribution", name : "Distribution Orange", group: "orange", color: "#14b8a6",
+    points : [[219,524],[203,564],[243,599],[270,568]]
   },
   { id : "garlaban", type : "couchages", name : "Compa", group: "vert",
     points : [[438,479],[472,496],[485,510],[482,535],[474,549],[448,555],[418,536],[424,512]]
