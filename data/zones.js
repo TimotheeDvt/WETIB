@@ -59,7 +59,7 @@ PLAN.zones = [
   { id : "puit_4", type : "couchages", name : "Puit 4", tentes: 7, group: "bleu",
     points : [[389,496],[319,423],[314,437],[338,488],[367,537]]
   },
-  { id : "puit_et_1", type : "couchages", name : "Puit Etendu 1", tentes: 9, group: "bleu",
+  { id : "puit_et_1", type : "couchages", name : "Puit Etendu 1", tentes: 0, group: "bleu",
     points : [[260,309],[253,330],[324,382],[340,345]]
   },
   { id : "puit_et_2", type : "couchages", name : "Puit Etendu 2", tentes: 7, group: "bleu",

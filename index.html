@@ -34,12 +34,18 @@ const PLAN = {
   metersPerPixel: 0.5,     // ÉCHELLE APPROXIMATIVE — à calibrer (mode édition : mesure entre 2 clics)
   scaleBarMeters: 50,
 
+  /* ---------- Types de tentes (dimensions réelles en mètres) ---------- */
+  tentTypes: {
+    "6p": { label: "Tente 6 places", length: 5, width: 4.5, places: 6 },
+  },
+
   /* ---------- Affichage par défaut à l'ouverture (true = visible) ----------
      Les boutons de la barre permettent ensuite de changer en direct. */
   display: {
     photo:           true,   // photo satellite de fond
     zones:           true,   // polygones colorés
     superZones:      true,   // contours et noms des super-zones (data/groups.js)
+    tentes:          true,   // tentes placées (data/tents.js)
     chemins:         true,   // routes, pistes, chemins
     pointsInteret:   true,   // pictos (eau, sanitaires...)
     zonesInterdites: true,   // hachures rouges
@@ -90,6 +96,7 @@ const PLAN = {
 <script src="data/forbidden.js"></script>
 <script src="data/paths.js"></script>
 <script src="data/pois.js"></script>
+<script src="data/tents.js"></script>
 <script src="data/labels.js"></script>
 <script src="data/notes.js"></script>
 <style>
@@ -160,7 +167,7 @@ const PLAN = {
   /* --- SVG --- */
   .zone polygon, .forbidden polygon { vector-effect: non-scaling-stroke; }
   .zone polygon { fill-opacity: .35; stroke-width: 1.8; transition: fill-opacity .15s; }
-  .zone:hover polygon { fill-opacity: .55; }
+  .zone:hover polygon, .zone.hover polygon { fill-opacity: .55; }
   /* mise en évidence depuis la légende */
   .zone, .zone-label, .group-el, .poi { transition: opacity .15s; }
   #plan.focus .zone:not(.hl), #plan.focus .zone-label:not(.hl), #plan.focus .group-el:not(.hl) { opacity: .15; }
@@ -200,6 +207,15 @@ const PLAN = {
   .map.tool-move svg { cursor: default; }
   .map.tool-move [data-coll] { cursor: move; }
   .map.tool-move .group-outline { pointer-events: stroke; }
+  .tent-body { stroke: rgba(15,23,42,.9); stroke-width: 1; vector-effect: non-scaling-stroke; fill-opacity: .92; }
+  .tent-ridge, .tent-door { fill: none; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .tent-ridge { stroke: rgba(255,255,255,.9); }
+  .tent-door { stroke: rgba(15,23,42,.75); }
+  .tent.orphan .tent-body { fill: #9ca3af; stroke: #dc2626; stroke-dasharray: 3 2; }
+  #plan.focus .tent:not(.hl) { opacity: .15; }
+  .tent-source { margin: 8px 0 4px; padding: 7px 10px; border: 1px dashed #fbbf24; border-radius: 8px; cursor: grab; user-select: none; touch-action: none; }
+  .tent-source:hover { background: #292524; }
+  #tentGhost { position: fixed; z-index: 12; pointer-events: none; border: 2px solid #fbbf24; background: rgba(251,191,36,.35); border-radius: 2px; transform-origin: center; }
   #edition circle { fill: #fbbf24; stroke: #000; stroke-width: 1; }
   #edition polyline { fill: rgba(251,191,36,.15); stroke: #fbbf24; stroke-width: 1.5; stroke-dasharray: 4 3; }
   #edition text { font-size: 9px; font-weight: 700; fill: #000; stroke: #fbbf24; stroke-width: 3px; paint-order: stroke; }
@@ -243,7 +259,7 @@ const PLAN = {
     header { padding: 0 0 3mm; border: 0; }
     .titles h1 { font-size: 24pt; }
     .titles p { font-size: 13pt; }
-    .toolbar, #tip, #cursorTip, #editPanel, #edition, #edit-handles { display: none !important; }
+    .toolbar, #tip, #cursorTip, #editPanel, #edition, #edit-handles, #tentGhost { display: none !important; }
     main { padding: 0; gap: 8mm; grid-template-columns: auto 1fr; break-inside: avoid; }
     .map { max-width: none; width: auto; box-shadow: none; border-radius: 0; }
     .map svg { height: 240mm; width: auto; }
@@ -271,6 +287,7 @@ const PLAN = {
       <!-- ordre d'empilement : du fond vers le dessus -->
       <g id="zones"></g>
       <g id="super-zones"></g>
+      <g id="tentes"></g>
       <g id="chemins"></g>
       <g id="etiquettes"></g>          <!-- noms des zones, zones interdites, étiquettes libres -->
       <g id="super-zones-labels"></g>  <!-- noms des super-zones -->
@@ -293,6 +310,7 @@ const PLAN = {
     <button id="toolMove">✥ Déplacer (D)</button>
   </div>
   <div>Curseur : <b id="cursorXY">–</b></div>
+  <div class="tent-source" id="tentSource" title="Glisser sur le plan">⛺ Glisser une tente sur le plan</div>
   <div id="traceBox">
     <div>Dernier clic : <b id="lastXY">–</b> <span id="segLen" class="help"></span></div>
     <code id="ptsOut">[]</code>
@@ -307,6 +325,7 @@ const PLAN = {
     <div>Sélection : <b id="selInfo">aucune</b></div>
     <div class="row" id="copyFiles"></div>
     <p class="help">Clic sur un élément : le sélectionner · glisser un sommet ou un point · glisser l'élément : le déplacer en entier · petit rond au milieu d'un côté : ajouter un sommet · double-clic sur un sommet : le supprimer · Ctrl+Z : annuler · Échap : désélectionner.<br>
+    Tente sélectionnée : R / Maj+R tourner de 15° · Suppr : supprimer · Ctrl+glisser : dupliquer.<br>
     Puis « Copier data/….js » et collez à la place de tout le contenu du fichier.</p>
   </div>
 </div>
@@ -382,7 +401,7 @@ function attachTip(el, html) {
 
 /* --- rendu --- */
 function render() {
-  for (const k of ["groups","zones","forbidden","paths","pois","labels","notes"]) PLAN[k] = PLAN[k] || [];
+  for (const k of ["groups","zones","forbidden","paths","pois","tents","labels","notes"]) PLAN[k] = PLAN[k] || [];
   const { width: W, height: H } = PLAN.image;
   const svg = $("plan");
   if (!view) view = { x: 0, y: 0, w: W, h: H };
@@ -412,16 +431,19 @@ function render() {
   [gZ, gF, gC, gP, gL].forEach((g) => (g.innerHTML = ""));
 
   // zones
+  const zoneTips = {}; // infobulles des zones, réutilisées au survol des tentes
   for (const z of PLAN.zones) {
     if (z.hidden) continue;
     const t = PLAN.zoneTypes[z.type] || { label: z.type, color: "#fff" };
     const grp = groupOf(z);
-    const color = z.color || grp?.color || t.color;
+    const color = zoneColor(z);
+    const zt = zoneTents(z);
     // mise en évidence depuis la légende : par super-zone (data-group) ou par type (data-ztype)
     const g = S("g", { class: "zone hl-target", id: "zone-" + z.id, "data-group": grp?.id, "data-ztype": z.type, "data-coll": "zones", "data-idx": PLAN.zones.indexOf(z) }, gZ);
     S("polygon", { points: z.points.map((p) => p.join(",")).join(" "), fill: color, stroke: color }, g);
     const area = polyArea(z.points);
-    attachTip(g, `<b>${z.name}</b><div class="t">${grp ? grp.name + (grp.note ? ` (${grp.note})` : "") + " · " : ""}${t.label}${showArea() ? ` · ${fmtArea(area)}` : ""}${z.tentes ? ` · ${z.tentes} tentes` : ""}</div>${z.note ? `<div>${z.note}</div>` : ""}`);
+    zoneTips[z.id] = `<b>${z.name}</b><div class="t">${grp ? grp.name + (grp.note ? ` (${grp.note})` : "") + " · " : ""}${t.label}${showArea() ? ` · ${fmtArea(area)}` : ""}${zt.n ? ` · ${zt.n} tentes${zt.placed ? " placées" : ""} (${zt.places} places)` : ""}</div>${z.note ? `<div>${z.note}</div>` : ""}`;
+    attachTip(g, zoneTips[z.id]);
     const [cx, cy] = z.labelAt || centroid(z.points);
     const subText = z.sub || (showArea() ? fmtArea(area) : null);
     const lg = keepSize(gL, cx, cy);
@@ -468,6 +490,25 @@ function render() {
     S("text", { class: "lbl lbl-zone lbl-forbidden", y: z.sub ? -5 : 0 }, lg).textContent = "⛔ " + z.name.toUpperCase();
     if (z.sub) S("text", { class: "lbl lbl-sub lbl-forbidden", y: 8 }, lg).textContent = z.sub;
   }
+
+  // tentes (taille réelle : suivent le zoom)
+  const gT = $("tentes"); gT.innerHTML = "";
+  PLAN.tents.forEach((t, i) => {
+    if (t.hidden) return;
+    const tt = tentType(t), z = PLAN.zones.find((z) => z.id === t.zone);
+    const L = tt.length / mpp(), W = tt.width / mpp();
+    const [x, y] = t.point;
+    const g = S("g", { class: "tent hl-target" + (z ? "" : " orphan"), "data-coll": "tents", "data-idx": i,
+      "data-group": z?.group, "data-ztype": z?.type, transform: `translate(${x},${y}) rotate(${t.rotate || 0})` }, gT);
+    S("rect", { class: "tent-body", x: -L / 2, y: -W / 2, width: L, height: W, rx: W * 0.12, fill: z ? zoneColor(z) : null }, g);
+    S("line", { class: "tent-ridge", x1: -L / 2 + L * 0.1, y1: 0, x2: L / 2 - L * 0.22, y2: 0 }, g);
+    S("path", { class: "tent-door", d: `M${L / 2},${-W * 0.25} L${L / 2 - L * 0.2},0 L${L / 2},${W * 0.25}` }, g);
+    if (z) { // survol d'une tente = survol de sa zone (surbrillance + infobulle)
+      attachTip(g, zoneTips[z.id]);
+      g.addEventListener("mouseenter", () => $("zone-" + z.id)?.classList.add("hover"));
+      g.addEventListener("mouseleave", () => $("zone-" + z.id)?.classList.remove("hover"));
+    }
+  });
 
   // chemins : empilés par type dans l'ordre de PLAN.pathTypes (le premier en dessous).
   // Pour chaque type : contours puis traits, pour des jonctions propres entre chemins du même type.
@@ -561,18 +602,29 @@ function renderLegend() {
   const usedG = PLAN.groups.map((g) => {
     const members = PLAN.zones.filter((z) => z.group === g.id && !z.hidden);
     const area = members.reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
-    const tentes = members.reduce((s, z) => s + (z.tentes || 0), 0);
-    return { g, n: members.length, area, tentes };
+    const tentes = members.reduce((s, z) => s + zoneTents(z).n, 0);
+    const places = members.reduce((s, z) => s + zoneTents(z).places, 0);
+    return { g, n: members.length, area, tentes, places };
   }).filter((x) => x.n);
   const usedC = Object.entries(PLAN.pathTypes).filter(([k]) => count(PLAN.paths, k));
   const usedP = Object.entries(PLAN.poiTypes).filter(([k]) => count(PLAN.pois, k));
+  const totT = PLAN.zones.filter((z) => !z.hidden).map(zoneTents).reduce((a, t) => ({ n: a.n + t.n, places: a.places + t.places }), { n: 0, places: 0 });
+  const placedTents = PLAN.tents.filter((t) => !t.hidden);
+  const orphans = placedTents.filter((t) => !t.zone).length;
+  const tentSw = (() => { const tt = tentType({}); return `<svg width="26" height="16" style="background:#57534e;border-radius:3px"><rect x="4" y="3" width="18" height="10" rx="1.5" fill="#e7e5e4" stroke="#111" stroke-width="1"/><line x1="6" y1="8" x2="17" y2="8" stroke="#fff"/></svg>`; })();
   const campArea = PLAN.zones.filter((z) => z.type === "couchages").reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
   $("legend").innerHTML = `
     ${usedG.length ? "<h2>\"Villages\"</h2>" : ""}
-    <ul class="legend-list">${usedG.map(({ g, n, area, tentes }) => `<li class="clickable" data-fk="g:${g.id}">${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes ? tentes + " tentes" : "", showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
+    <ul class="legend-list">${usedG.map(({ g, n, area, tentes, places }) => `<li class="clickable" data-fk="g:${g.id}">${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes ? `${tentes} tentes · ${places}p` : "", showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
     <h2>Espaces</h2>
     <ul class="legend-list">${usedZ.map(([k, t]) => `<li class="clickable" data-fk="t:${k}">${swatchZone(t.color)}<span>${t.label}</span><span class="count">${count(PLAN.zones, k) > 1 ? "×" + count(PLAN.zones, k) : ""}</span></li>`).join("")}
       <li>${swatchHatch()}<span>Zone interdite</span></li></ul>
+    ${placedTents.length || totT.n ? `<h2>Tentes</h2>
+    <ul class="legend-list">
+      ${placedTents.length ? `<li>${tentSw}<span>${tentType({}).label} (${tentType({}).length} × ${String(tentType({}).width).replace(".", ",")} m)</span><span class="count">×${placedTents.length} placées</span></li>` : ""}
+      ${orphans ? `<li><span style="color:#dc2626">⚠ ${orphans} tente${orphans > 1 ? "s" : ""} hors zone</span></li>` : ""}
+      <li><span>Total</span><span class="count">${totT.n} tentes · ${totT.places}p</span></li>
+    </ul>` : ""}
     ${usedC.length ? "<h2>Circulations</h2>" : ""}
     <ul class="legend-list">${usedC.map(([, t]) => `<li>${swatchLine(t)}<span>${t.label}</span></li>`).join("")}</ul>
     ${usedP.length ? `<h2>Points d'intérêt</h2>` : ""}
@@ -625,6 +677,7 @@ const LAYERS = [
   { id: "photo", key: "photo", label: "Photo" },
   { id: "zones", key: "zones", label: "Zones" },
   { id: "super-zones", also: ["super-zones-labels"], key: "superZones", label: "\"Villages\"" },
+  { id: "tentes", key: "tentes", label: "Tentes" },
   { id: "chemins", key: "chemins", label: "Chemins" },
   { id: "points-interet", key: "pointsInteret", label: "Points d'intérêt" },
   { id: "zones-interdites", key: "zonesInterdites", label: "Zones interdites" },
@@ -709,6 +762,31 @@ function applyView() {
   $("mapWrap").classList.toggle("zoomed", zoomK() < 0.999);
   drawClicks();
   drawHandles();
+}
+const zoneColor = (z) => z.color || groupOf(z)?.color || (PLAN.zoneTypes[z.type] || {}).color || "#fff";
+const tentType = (t) => PLAN.tentTypes[t.type || "6p"] || Object.values(PLAN.tentTypes)[0];
+// nombre de tentes d'une zone : tentes placées (data/tents.js) si il y en a, sinon le champ tentes de la zone
+function zoneTents(z) {
+  const placed = PLAN.tents.filter((t) => t.zone === z.id && !t.hidden);
+  return placed.length
+    ? { n: placed.length, places: placed.reduce((s, t) => s + tentType(t).places, 0), placed: true }
+    : { n: z.tentes || 0, places: (z.tentes || 0) * tentType({}).places, placed: false };
+}
+function pointInPoly([x, y], pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// zone sous un point (la plus haute dans l'ordre d'affichage)
+function zoneAt(pt) {
+  for (let i = PLAN.zones.length - 1; i >= 0; i--) {
+    const z = PLAN.zones[i];
+    if (!z.hidden && pointInPoly(pt, z.points)) return z.id;
+  }
+  return null;
 }
 const groupOf = (z) => z.group && PLAN.groups.find((g) => g.id === z.group);
 
@@ -848,13 +926,24 @@ function initEdit() {
     setTimeout(() => ($("btnCopy").textContent = "Copier les points"), 1200);
   };
   document.addEventListener("keydown", (e) => {
-    if (e.target.closest("input,textarea")) return;
+    if (e.target.closest?.("input,textarea")) return;
     if (e.key === "e" || e.key === "E") setEdit(!editMode);
     else if (e.key === "0") resetView();
     else if (editMode && e.key === "Escape") { if (tool === "move" && sel) select(null); else setEdit(false); }
     else if (editMode && (e.key === "t" || e.key === "T")) setTool("trace");
     else if (editMode && (e.key === "d" || e.key === "D")) setTool("move");
     else if (editMode && tool === "move" && e.key === "z" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undoEdit(); }
+    else if (editMode && tool === "move" && sel?.coll === "tents" && e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) {
+      pushUndo("tents");
+      sel.item.rotate = lastTentRotate = (((sel.item.rotate || 0) + (e.shiftKey ? -15 : 15)) % 360 + 360) % 360;
+      dirty.add("tents"); select("tents", sel.item); render();
+    }
+    else if (editMode && tool === "move" && sel?.coll === "tents" && (e.key === "Delete" || e.key === "Backspace")) {
+      e.preventDefault();
+      pushUndo("tents");
+      PLAN.tents.splice(PLAN.tents.indexOf(sel.item), 1);
+      dirty.add("tents"); select(null); render();
+    }
     else if (editMode && tool === "trace" && (e.key === "Backspace" || (e.key === "z" && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); clicks.pop(); drawClicks(); }
   });
 }
@@ -862,7 +951,8 @@ function initEdit() {
 /* --- édition à la souris (outil « Déplacer ») --- */
 let tool = "trace", sel = null, editDrag = null, editMoved = false, editPressed = false;
 const undoStack = [], dirty = new Set();
-const COLL_LABEL = { zones: "Zone", groups: "Super-zone", forbidden: "Zone interdite", paths: "Chemin", pois: "Point" };
+const COLL_LABEL = { zones: "Zone", groups: "Super-zone", forbidden: "Zone interdite", paths: "Chemin", pois: "Point", tents: "Tente" };
+let lastTentRotate = 0;
 
 function setTool(t) {
   tool = t;
@@ -877,12 +967,15 @@ function setTool(t) {
 // points éditables de la sélection (un point d'intérêt = un seul point)
 function selPts() {
   if (!sel) return null;
-  return sel.coll === "pois" ? [sel.item.point] : sel.item.points;
+  return sel.coll === "pois" || sel.coll === "tents" ? [sel.item.point] : sel.item.points;
 }
 function select(coll, item) {
   sel = coll ? { coll, item } : null;
   if (sel && coll === "pois" && !item.point) { item.point = [item.x, item.y]; delete item.x; delete item.y; }
-  $("selInfo").textContent = sel ? `${COLL_LABEL[coll]} « ${item.name || item.id || item.type} » (data/${coll}.js)` : "aucune";
+  const label = !sel ? "" : coll === "tents"
+    ? `Tente — zone « ${PLAN.zones.find((z) => z.id === item.zone)?.name || "aucune ⚠"} » · ${item.rotate || 0}°`
+    : `${COLL_LABEL[coll]} « ${item.name || item.id || item.type} »`;
+  $("selInfo").textContent = sel ? `${label} (data/${coll}.js)` : "aucune";
   updateCopyButtons();
   drawHandles();
 }
@@ -892,6 +985,12 @@ function drawHandles() {
   const pts = selPts(), k = zoomK();
   if (sel.coll === "pois") {
     S("circle", { class: "ring", cx: pts[0][0], cy: pts[0][1], r: 14 * k, "data-vi": 0 }, g);
+    return;
+  }
+  if (sel.coll === "tents") {
+    const tt = tentType(sel.item), L = tt.length / mpp() + 4 * k, W = tt.width / mpp() + 4 * k;
+    S("rect", { class: "sel-outline", x: -L / 2, y: -W / 2, width: L, height: W,
+      transform: `translate(${pts[0][0]},${pts[0][1]}) rotate(${sel.item.rotate || 0})` }, g);
     return;
   }
   const closed = sel.coll !== "paths";
@@ -904,22 +1003,65 @@ function drawHandles() {
   pts.forEach((p, i) => S("circle", { class: "vtx", cx: p[0], cy: p[1], r: 4.5 * k, "data-vi": i }, g));
 }
 function markDirty() { dirty.add(sel.coll); updateCopyButtons(); }
-function pushUndo() {
-  undoStack.push({ coll: sel.coll, item: sel.item, prev: JSON.parse(JSON.stringify(selPts())) });
+// annulation : instantané de toute la collection (gère aussi ajout / suppression / rotation)
+function pushUndo(coll = sel.coll) {
+  undoStack.push({ coll, data: JSON.parse(JSON.stringify(PLAN[coll])), idx: sel ? PLAN[sel.coll].indexOf(sel.item) : -1, selColl: sel?.coll });
   if (undoStack.length > 100) undoStack.shift();
 }
 function undoEdit() {
   const u = undoStack.pop();
   if (!u) return;
-  if (u.coll === "pois") u.item.point = u.prev[0]; else u.item.points = u.prev;
+  PLAN[u.coll] = u.data;
   dirty.add(u.coll);
-  select(u.coll, u.item);
+  const item = u.selColl === u.coll ? PLAN[u.coll][u.idx] : null;
+  select(item ? u.coll : null, item);
   render();
+}
+function addTent(pt, from) {
+  pushUndo("tents");
+  const t = { zone: zoneAt(pt), point: pt, rotate: from ? from.rotate || 0 : lastTentRotate };
+  if (from?.type) t.type = from.type;
+  PLAN.tents.push(t);
+  dirty.add("tents");
+  return t;
+}
+function initTentSource() {
+  const src = $("tentSource");
+  let ghost = null;
+  const place = (e) => {
+    const rect = $("plan").getBoundingClientRect(), s = rect.width / view.w, tt = tentType({});
+    ghost.style.width = (tt.length / mpp()) * s + "px";
+    ghost.style.height = (tt.width / mpp()) * s + "px";
+    ghost.style.left = e.clientX - ghost.offsetWidth / 2 + "px";
+    ghost.style.top = e.clientY - ghost.offsetHeight / 2 + "px";
+    ghost.style.transform = `rotate(${lastTentRotate}deg)`;
+  };
+  src.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    src.setPointerCapture(e.pointerId);
+    ghost = document.createElement("div"); ghost.id = "tentGhost"; document.body.appendChild(ghost);
+    place(e);
+  });
+  src.addEventListener("pointermove", (e) => { if (ghost) place(e); });
+  const drop = (e) => {
+    if (!ghost) return;
+    ghost.remove(); ghost = null;
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    if (e.type !== "pointerup" || !over || !over.closest("#plan")) return; // lâché hors du plan : annulé
+    const t = addTent(svgPointRaw(e).map(Math.round));
+    setTool("move");
+    select("tents", t);
+    render();
+  };
+  src.addEventListener("pointerup", drop);
+  src.addEventListener("pointercancel", drop);
 }
 function initMoveTool() {
   const svg = $("plan");
   $("toolTrace").onclick = () => setTool("trace");
   $("toolMove").onclick = () => setTool("move");
+  initTentSource();
   // enregistré avant le zoom : prend la main sur le glisser (sinon la vue se déplace)
   svg.addEventListener("pointerdown", (e) => {
     if (!editMode || tool !== "move" || e.button !== 0) return;
@@ -933,10 +1075,11 @@ function initMoveTool() {
     } else {
       const f = e.target.closest("[data-coll]");
       if (!f) return; // vide : laisse le glisser déplacer la vue
-      const item = PLAN[f.dataset.coll][+f.dataset.idx];
+      let item = PLAN[f.dataset.coll][+f.dataset.idx];
+      if (f.dataset.coll === "tents" && (e.ctrlKey || e.metaKey)) { item = addTent([...item.point], item); render(); } // Ctrl (⌘ sur Mac) : dupliquer
+      else pushUndo(f.dataset.coll);
       if (!sel || sel.item !== item) select(f.dataset.coll, item);
-      pushUndo();
-      editDrag = { type: "move", start: [x, y], orig: JSON.parse(JSON.stringify(selPts())) };
+      editDrag = { type: "move", start: [x, y], orig: JSON.parse(JSON.stringify(selPts())), dup: f.dataset.coll === "tents" && (e.ctrlKey || e.metaKey) };
     }
     editMoved = false; editPressed = true;
     e.stopImmediatePropagation(); e.preventDefault();
@@ -961,7 +1104,8 @@ function initMoveTool() {
   });
   const end = () => {
     if (!editDrag) return;
-    if (!editMoved && editDrag.type === "move") undoStack.pop(); // simple clic : rien n'a bougé
+    if (!editMoved && editDrag.type === "move" && !editDrag.dup) undoStack.pop(); // simple clic : rien n'a bougé
+    if (editMoved && sel?.coll === "tents") { sel.item.zone = zoneAt(sel.item.point); select("tents", sel.item); render(); }
     editDrag = null;
   };
   svg.addEventListener("pointerup", end);
@@ -1026,6 +1170,13 @@ const FILE_HEADERS = {
    Format : { type: "eau", point: [x, y], name: "…", note: "…" }
    hidden (optionnel) : true = élément masqué (plutôt que de le commenter) */`,
 };
+FILE_HEADERS.tents = `/* Tentes placées (rectangles à l'échelle sur le plan)
+   Mode édition : glisser « ⛺ » du panneau sur le plan, puis outil Déplacer.
+   - zone   : id de la zone (data/zones.js) — calculé automatiquement au dépôt / déplacement
+   - point  : [x, y] centre de la tente
+   - rotate : (optionnel) angle en degrés
+   - type   : (optionnel) clé de PLAN.tentTypes (défaut : "6p")
+   Si une zone a des tentes ici, c'est ce nombre qui compte ; sinon on prend son champ tentes. */`;
 const FILE_FOOTERS = {
   zones: `
 /*
