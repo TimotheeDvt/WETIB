@@ -20,7 +20,7 @@ PLAN.zones = [
   { id : "stvictoire_1_distrib", type : "distribution", name : "Ste Victoire 1",
     points : [[507,350],[513,397],[547,394],[543,361]]
   },
-  { id: "bleu", type : "couchages", name: "Bleu", note: "Champ bleu · 65 × 20 m", color: "#3b82f6", labelAt : [360, 300], group: "bleu",
+  { id: "bleu", type : "couchages", name: "Bleu", note: "Champ bleu · 65 × 20 m", tentes: 40, color: "#3b82f6", labelAt : [360, 300], group: "bleu",
     points :  [[309,239],[286,268],[312,297],[339,312],[364,325],[379,332],[399,318],[420,330],[432,307],[413,307],[383,288],[354,264],[321,233]]
   },
   { id : "stvictoire_1", type : "couchages", name : "AEC", note: "Sainte-Victoire 1 · Arc-en-ciel",
