@@ -1,0 +1,19 @@
+/* Chemins (smooth: courbe lissée passant par les points)
+   Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E. */
+PLAN.paths = [
+  // Relevé du terrain existant (à retyper : "vehicule", "secours", "pieton"...)
+  { id: "route-ouest", type: "route", name: "Route Ouest", smooth: true,
+    points: [[0,33],[50,31],[100,30],[130,22],[155,8],[165,0]] },
+  { id: "route-nord", type: "route", name: "Route Nord", smooth: true,
+    points: [[341,3],[520,88],[574,106],[625,129],[663,156],[700,166]] },
+  { id: "piste", type: "vehicule", name: "Piste de terre principale", smooth: true,
+    points: [[101,32],[147,57],[179,89],[213,117],[243,145],[269,169],[277,192],[277,211],[267,246],[261,268],[258,295],[285,315],[314,336],[361,359],[402,373],[415,397],[430,413],[445,424],[467,444],[483,455],[494,471],[526,490],[539,497]] },
+  { id: "piste-orange", type: "pieton", name: "Piste Ouest", smooth: true,
+    points: [[336,352],[327,378],[318,412],[308,441],[300,478],[299,511],[285,546],[268,570]] },
+  { id: "chemin-compa", type: "pieton", name: "Chemin central", smooth: true,
+    points: [[428,416],[422,429],[420,441],[425,456],[434,484],[444,507],[452,522]] },
+  { id: "secours-sud", type: "secours", name: "Secours", smooth: true,
+    points: [[260,306],[241,337],[228,358],[226,382],[218,404],[215,419],[224,440],[230,457],[214,489],[197,510],[181,517],[168,555],[169,571],[217,587],[244,602],[277,565],[298,520],[317,463],[313,434],[326,388],[333,351]] },
+  { id: "secours-est", type: "secours", name: "Secours", smooth: true,
+    points: [[317,452], [323,465],[336,494],[359,538],[378,567],[394,621],[409,642],[418,664],[431,671],[476,618],[513,589],[542,537],[549,509],[541,496]] },
+];
