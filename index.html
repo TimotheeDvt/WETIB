@@ -157,6 +157,7 @@ const PLAN = {
   .group-casing { stroke: rgba(0,0,0,.55); stroke-width: 5; }
   .group-outline { stroke-width: 2.5; stroke-dasharray: 9 5; }
   .lbl-group { font-size: 16px; font-weight: 800; letter-spacing: .08em; stroke: rgba(15,23,42,.9); stroke-width: 4px; }
+  #plan.hide-etiquettes .forbidden-labels { display: none; }
   .forbidden polygon { stroke: #dc2626; stroke-width: 2; fill: url(#hatch); }
   .poi { cursor: default; }
   .poi:hover circle { stroke-width: 3.5; }
@@ -238,12 +239,12 @@ const PLAN = {
       <g id="photo"></g>
       <!-- ordre d'empilement : du fond vers le dessus -->
       <g id="zones"></g>
-      <g id="zones-interdites"></g>
       <g id="super-zones"></g>
       <g id="chemins"></g>
       <g id="etiquettes"></g>          <!-- noms des zones, zones interdites, étiquettes libres -->
       <g id="super-zones-labels"></g>  <!-- noms des super-zones -->
       <g id="points-interet"></g>
+      <g id="zones-interdites"></g>    <!-- au-dessus de tout (avec leurs noms) -->
       <g id="habillage"></g>
       <g id="edition"></g>
     </svg>
@@ -400,13 +401,16 @@ function render() {
     if (pos) S("text", { class: "lbl lbl-group", fill: grp.color }, keepSize(gSL, pos[0], pos[1])).textContent = grp.name.toUpperCase();
   }
 
-  // zones interdites
+  // zones interdites (leurs noms restent dans ce calque pour être au-dessus des hachures,
+  // et sont masqués avec le bouton « Étiquettes » via la classe .forbidden-labels)
+  const gFP = S("g", {}, gF), gFL = S("g", { class: "forbidden-labels" }, gF);
   for (const z of PLAN.forbidden) {
-    const g = S("g", { class: "forbidden", id: "interdit-" + z.id }, gF);
+    const g = S("g", { class: "forbidden", id: "interdit-" + z.id }, gFP);
     S("polygon", { points: z.points.map((p) => p.join(",")).join(" ") }, g);
     attachTip(g, `<b>⛔ ${z.name}</b>${z.sub ? `<div class="t">${z.sub}</div>` : ""}${z.note ? `<div>${z.note}</div>` : ""}`);
     const [cx, cy] = z.labelAt || centroid(z.points);
-    const lg = keepSize(gL, cx, cy);
+    if (!z.name) continue;
+    const lg = keepSize(gFL, cx, cy);
     S("text", { class: "lbl lbl-zone lbl-forbidden", y: z.sub ? -5 : 0 }, lg).textContent = "⛔ " + z.name.toUpperCase();
     if (z.sub) S("text", { class: "lbl lbl-sub lbl-forbidden", y: 8 }, lg).textContent = z.sub;
   }
@@ -538,6 +542,7 @@ function buildToolbar() {
     const set = (on) => {
       b.setAttribute("aria-pressed", on);
       for (const id of [l.id, ...(l.also || [])]) $(id).style.display = on ? "" : "none";
+      $("plan").classList.toggle("hide-" + l.id, !on);
     };
     set(PLAN.display[l.key] !== false);
     b.onclick = () => set(b.getAttribute("aria-pressed") !== "true");
