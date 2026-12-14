@@ -33,10 +33,10 @@ PLAN.zones = [
     points: [[436,300],[398,383],[435,405],[479,310]] },
 
 
-  /* ================= VILLAGE ROUGE - Champ bleu ================= */
+  /* ================= VILLAGE ROUGE - Champ rouge ================= */
 
   { id: "champ_rouge", type: "couchages", name: "Rouge", group: "rouge", color: "#ef4444",
-    note: "Champ bleu · 65 × 20 m", tentes: 40, labelAt: [360,300],
+    note: "Champ rouge · 65 × 20 m", tentes: 40, labelAt: [360,300],
     points: [[309,239],[286,268],[312,297],[339,312],[364,325],[379,332],[399,318],[420,330],[432,307],[413,307],[383,288],[354,264],[321,233]] },
   { id: "distribution_rouge", type: "distribution", name: "Distribution Rouge", group: "rouge", color: "#14b8a6",
     note: "Bouffe",

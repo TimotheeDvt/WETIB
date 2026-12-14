@@ -14,7 +14,7 @@ PLAN.groups = [
   },
   { id: "bleu",   name: "Bleu",  note: "Puits", personnes: 342,  color: "#3b82f6", labelAt : [351, 430],
     points: [[257,301],[253,325],[230,367],[308,437],[305,511],[327,560],[369,538],[421,423],[435,406],[393,386],[339,353]] },
-  { id: "rouge",  name: "Rouge", note: "Champ bleu", personnes: 231,   color: "#ef4444", labelAt : [360, 300],
+  { id: "rouge",  name: "Rouge", note: "Champ rouge", personnes: 231,   color: "#ef4444", labelAt : [360, 300],
     points :  [[309,239],[286,268],[312,297],[339,312],[364,325],[379,332],[399,318],[420,330],[432,307],[413,307],[383,288],[354,264],[321,233]]
    },
   { id: "vert",   name: "Compa", note: "Garlaban", personnes: 38,  color: "#16a34a",
