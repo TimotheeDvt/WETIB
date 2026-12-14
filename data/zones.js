@@ -55,7 +55,7 @@ PLAN.zones = [
   { id: "puit_4", type: "couchages", name: "Puit 4", group: "bleu", tentes: 7,
     points: [[389,496],[319,423],[314,437],[338,488],[367,537]] },
 
-  { id: "puit_et_1", type: "couchages", name: "Puit Etendu 1", group: "bleu", tentes: 0,
+  { id: "puit_et_1", type: "couchages", name: "Puit Etendu 1", group: "bleu", tentes: 9,
     points: [[260,309],[253,330],[324,382],[340,345]] },
 
   { id: "puit_et_2", type: "couchages", name: "Puit Etendu 2", group: "bleu", tentes: 7,
@@ -67,10 +67,6 @@ PLAN.zones = [
 
 
   /* ================= VILLAGE ORANGE - Sainte-Baume ================= */
-
-  // { id: "orange", type: "couchages", name: "Orange", group: "orange", color: "#f97316", tentes: 70,
-  //   note: "Sainte-Baume : sous-bois bas 15 tentes · champ 53 × 25 m 35 tentes · ligne élec 10 tentes · chemin 10 tentes",
-  //   points: [[297,436],[233,372],[202,464],[143,569],[135,591],[163,608],[156,651],[270,692],[317,726],[322,659],[314,575],[301,514],[305,447]] },
 
   { id: "stbaume_champs", type: "couchages", name: "Champ", group: "orange", color: "#f97316", tentes: 35,
     note: "Sainte-Baume : champ 53 x 25 m 35 tentes",
@@ -93,11 +89,11 @@ PLAN.zones = [
   /* ================= SAINTE-VICTOIRE - Farfa, AEC, Orga ================= */
 
   { id: "stvictoire_1_distrib", type: "distribution", name: "Ste Victoire 1",
-    points: [[507,350],[513,397],[547,394],[543,361]] },
+    points: [[504,337],[538,335],[547,394],[514,396]] },
 
   { id: "stvictoire_1", type: "couchages", name: "AEC",
     note: "Sainte-Victoire 1 · Arc-en-ciel",
-    points: [[502,318],[539,308],[542,359],[506,349]] },
+    points: [[503,318],[539,308],[539,334],[504,336]] },
 
   { id: "stvictoire_2", type: "couchages", name: "Farfa", group: "farfa", tentes: 10,
     note: "Sainte-Victoire 2 · 20 × 20 m",
@@ -134,7 +130,7 @@ PLAN.zones = [
   /* ================= ACCUEIL & PARKINGS ================= */
 
   { id: "parking_depose", type: "parking", name: "Dépose minute",
-    points: [[103,40],[70,62],[111,120],[120,115],[156,76],[141,62],[106,98],[100,92],[131,57]] },
+    points: [[104,39],[138,56],[159,75],[125,112],[111,110],[81,80],[82,63]] },
 
   { id: "parking_1", type: "parking", name: "Parking",
     points: [[122,116],[157,76],[266,167],[271,187],[274,219],[266,235],[190,179]] },
