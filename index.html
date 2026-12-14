@@ -31,7 +31,8 @@ const PLAN = {
     brightness: 0.78,      // 1 = luminosité d'origine
   },
 
-  metersPerPixel: 0.5,     // ÉCHELLE APPROXIMATIVE - à calibrer (mode édition : mesure entre 2 clics)
+  // Calibré sur Google Earth : [103,28] → [278,180] = 231,8 px pour 150 m → 150 / 231,8
+  metersPerPixel: 0.647,   // mètres par pixel de la photo (mode édition : mesure entre 2 clics)
   scaleBarMeters: 50,
 
   /* ---------- Types de tentes (dimensions réelles en mètres) ---------- */
