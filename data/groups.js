@@ -5,18 +5,19 @@
    - points  : (optionnel) contour englobant, dessiné en pointillés
    - note    : (optionnel) texte affiché dans la légende et au survol des zones membres
    - labelAt : (optionnel) [x,y] position du nom de la super-zone
+   - personnes : (optionnel) nombre de personnes attendues, affiché dans la légende
    Sans points, le nom est placé au centre des zones membres (s'il y en a plusieurs). */
 PLAN.groups = [
-  { id: "farfa",  name: "Farfa", note: "Sainte-Victoire",  color: "#a3e635" },
-    { id: "orange", name: "Orange", note: "Sainte-Baume", color: "#f97316",
+  { id: "farfa",  name: "Farfa", note: "Sainte-Victoire", personnes: 179,  color: "#a3e635" },
+    { id: "orange", name: "Orange", note: "Sainte-Baume", personnes: 368, color: "#f97316",
     points: [[297,436],[233,372],[202,464],[143,569],[135,591],[163,608],[156,651],[270,692],[317,726],[322,659],[314,575],[301,514],[305,447]]
   },
-  { id: "bleu",   name: "Bleu",  note: "Puits",  color: "#3b82f6", labelAt : [351, 430],
+  { id: "bleu",   name: "Bleu",  note: "Puits", personnes: 342,  color: "#3b82f6", labelAt : [351, 430],
     points: [[257,301],[253,325],[230,367],[308,437],[305,511],[327,560],[369,538],[421,423],[435,406],[393,386],[339,353]] },
-  { id: "rouge",  name: "Rouge", note: "Champ bleu",   color: "#ef4444", labelAt : [360, 300],
+  { id: "rouge",  name: "Rouge", note: "Champ bleu", personnes: 231,   color: "#ef4444", labelAt : [360, 300],
     points :  [[309,239],[286,268],[312,297],[339,312],[364,325],[379,332],[399,318],[420,330],[432,307],[413,307],[383,288],[354,264],[321,233]]
    },
-  { id: "vert",   name: "Compa", note: "Garlaban",  color: "#16a34a",
+  { id: "vert",   name: "Compa", note: "Garlaban", personnes: 38,  color: "#16a34a",
     points : [[430,425],[378,531],[433,642],[539,507]]
    },
   { id: "orga",   name: "Orga", note: "Sainte-Victoire",   color: "#a855f7", labelAt: [641,350] },

@@ -615,13 +615,16 @@ function renderLegend() {
   const usedC = Object.entries(PLAN.pathTypes).filter(([k]) => count(PLAN.paths, k));
   const usedP = Object.entries(PLAN.poiTypes).filter(([k]) => count(PLAN.pois, k));
   const totT = PLAN.zones.filter((z) => !z.hidden).map(zoneTents).reduce((a, t) => ({ n: a.n + t.n, places: a.places + t.places }), { n: 0, places: 0 });
+  const totPers = PLAN.groups.reduce((s, g) => s + (g.personnes || 0), 0);
+  // personnes attendues, en rouge si elles dépassent les places en tente
+  const persTxt = (pers, places) => `<span title="personnes attendues"${pers > places ? ' style="color:#dc2626"' : ""}>${pers} pers.</span>`;
   const placedTents = PLAN.tents.filter((t) => !t.hidden);
   const orphans = placedTents.filter((t) => !t.zone).length;
   const tentSw = (() => { const tt = tentType({}); return `<svg width="26" height="16" style="background:#57534e;border-radius:3px"><rect x="4" y="3" width="18" height="10" rx="1.5" fill="#e7e5e4" stroke="#111" stroke-width="1"/><line x1="6" y1="8" x2="17" y2="8" stroke="#fff"/></svg>`; })();
   const campArea = PLAN.zones.filter((z) => z.type === "couchages").reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
   $("legend").innerHTML = `
     ${usedG.length ? "<h2>\"Villages\"</h2>" : ""}
-    <ul class="legend-list">${usedG.map(({ g, n, area, tentes, places }) => `<li class="clickable" data-fk="g:${g.id}">${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes ? `${tentes} tentes · ${places}p` : "", showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
+    <ul class="legend-list">${usedG.map(({ g, n, area, tentes, places }) => `<li class="clickable" data-fk="g:${g.id}">${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes ? `${tentes} tentes · ${places}p` : "", g.personnes ? persTxt(g.personnes, places) : "", showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
     <h2>Espaces</h2>
     <ul class="legend-list">${usedZ.map(([k, t]) => `<li class="clickable" data-fk="t:${k}">${swatchZone(t.color)}<span>${t.label}</span><span class="count">${count(PLAN.zones, k) > 1 ? "×" + count(PLAN.zones, k) : ""}</span></li>`).join("")}
       <li>${swatchHatch()}<span>Zone interdite</span></li></ul>
@@ -629,7 +632,7 @@ function renderLegend() {
     <ul class="legend-list">
       ${placedTents.length ? `<li>${tentSw}<span>${tentType({}).label} (${tentType({}).length} × ${String(tentType({}).width).replace(".", ",")} m)</span><span class="count">×${placedTents.length} placées</span></li>` : ""}
       ${orphans ? `<li><span style="color:#dc2626">⚠ ${orphans} tente${orphans > 1 ? "s" : ""} hors zone</span></li>` : ""}
-      <li><span>Total</span><span class="count">${totT.n} tentes · ${totT.places}p</span></li>
+      <li><span>Total</span><span class="count">${totT.n} tentes · ${totT.places}p${totPers ? " · " + persTxt(totPers, totT.places) : ""}</span></li>
     </ul>` : ""}
     ${usedC.length ? "<h2>Circulations</h2>" : ""}
     <ul class="legend-list">${usedC.map(([, t]) => `<li>${swatchLine(t)}<span>${t.label}</span></li>`).join("")}</ul>
@@ -1221,6 +1224,7 @@ const FILE_HEADERS = {
    - points  : (optionnel) contour englobant, dessiné en pointillés
    - note    : (optionnel) texte affiché dans la légende et au survol des zones membres
    - labelAt : (optionnel) [x,y] position du nom de la super-zone
+   - personnes : (optionnel) nombre de personnes attendues, affiché dans la légende
    Sans points, le nom est placé au centre des zones membres (s'il y en a plusieurs). */`,
   forbidden: `/* Zones interdites (hachures rouges)
    Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
