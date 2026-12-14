@@ -16,8 +16,8 @@ const PLAN = {
   meta: {
     title: "WETIB",
     // subtitle: "Rassemblement SGDF · 3 jours · 1 500 participants",
-    version: "v4",
-    date: "13/12/26",                // ex. "Mars 2027" - affiché dans le pied de légende (vide = date du jour)
+    version: "v5",
+    date: "14/12/26",                // ex. "Mars 2027" - affiché dans le pied de légende (vide = date du jour)
     // Contacts d'urgence : affichés dans la légende et à l'impression
     contacts: [
     ],
@@ -693,36 +693,44 @@ function renderLegend() {
 /* --- légende interactive ---
    Survol d'une super-zone ou d'un type d'espace : mise en évidence sur le plan.
    Clic : fige la mise en évidence (re-clic pour annuler).
-   Clic sur un type de point d'intérêt : n'affiche que ce type (re-clic pour tout afficher). */
-let lockedFocus = null, hoverFocus = null, poiSolo = null;
+   Clic sur un type de point d'intérêt : n'affiche que ce type (re-clic pour tout afficher).
+   Ctrl+clic (ou ⌘+clic) : ajoute / retire l'élément de la sélection (plusieurs à la fois).
+   Ctrl+survol : aperçu de la sélection avec l'élément survolé en plus. */
+const lockedFocus = new Set(), poiSolo = new Set();
+let hoverFocus = null, hoverAdd = false;
+// clic simple : sélectionne seulement cet élément (ou vide si c'était déjà le seul) ; Ctrl : bascule
+function pickIn(set, k, multi) {
+  if (multi) set.has(k) ? set.delete(k) : set.add(k);
+  else { const only = set.size === 1 && set.has(k); set.clear(); if (!only) set.add(k); }
+}
 function applyFocus() {
-  const fk = hoverFocus || lockedFocus;
-  $("plan").classList.toggle("focus", !!fk);
-  const [kind, id] = fk ? fk.split(":") : [];
+  const keys = hoverFocus ? (hoverAdd ? new Set([...lockedFocus, hoverFocus]) : new Set([hoverFocus])) : lockedFocus;
+  $("plan").classList.toggle("focus", keys.size > 0);
   for (const el of document.querySelectorAll("#plan .hl-target"))
-    el.classList.toggle("hl", !!fk && (kind === "g" ? el.dataset.group === id : el.dataset.ztype === id));
-  for (const li of document.querySelectorAll("#legend li[data-fk]")) li.classList.toggle("active", li.dataset.fk === lockedFocus);
+    el.classList.toggle("hl", keys.has("g:" + el.dataset.group) || keys.has("t:" + el.dataset.ztype));
+  for (const li of document.querySelectorAll("#legend li[data-fk]")) li.classList.toggle("active", lockedFocus.has(li.dataset.fk));
 }
 function applyPoiFilter() {
-  for (const el of document.querySelectorAll("#plan .poi")) el.style.display = poiSolo && el.dataset.type !== poiSolo ? "none" : "";
+  for (const el of document.querySelectorAll("#plan .poi")) el.style.display = poiSolo.size && !poiSolo.has(el.dataset.type) ? "none" : "";
   for (const li of document.querySelectorAll("#legend li[data-poi]")) {
-    li.classList.toggle("active", li.dataset.poi === poiSolo);
-    li.classList.toggle("muted", !!poiSolo && li.dataset.poi !== poiSolo);
+    li.classList.toggle("active", poiSolo.has(li.dataset.poi));
+    li.classList.toggle("muted", poiSolo.size > 0 && !poiSolo.has(li.dataset.poi));
   }
 }
 function initLegend() {
   const lg = $("legend");
   lg.addEventListener("mouseover", (e) => {
     const li = e.target.closest("li[data-fk]");
-    const fk = li ? li.dataset.fk : null;
-    if (fk !== hoverFocus) { hoverFocus = fk; applyFocus(); }
+    const fk = li ? li.dataset.fk : null, add = e.ctrlKey || e.metaKey;
+    if (fk !== hoverFocus || add !== hoverAdd) { hoverFocus = fk; hoverAdd = add; applyFocus(); }
   });
   lg.addEventListener("mouseleave", () => { hoverFocus = null; applyFocus(); });
   lg.addEventListener("click", (e) => {
     const li = e.target.closest("li[data-fk], li[data-poi]");
     if (!li) return;
-    if (li.dataset.fk) { lockedFocus = lockedFocus === li.dataset.fk ? null : li.dataset.fk; applyFocus(); }
-    else { poiSolo = poiSolo === li.dataset.poi ? null : li.dataset.poi; applyPoiFilter(); }
+    const multi = e.ctrlKey || e.metaKey;
+    if (li.dataset.fk) { pickIn(lockedFocus, li.dataset.fk, multi); hoverAdd = multi; applyFocus(); }
+    else { pickIn(poiSolo, li.dataset.poi, multi); applyPoiFilter(); }
   });
 }
 
