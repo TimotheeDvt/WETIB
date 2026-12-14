@@ -330,7 +330,8 @@ const PLAN = {
     <div class="row" id="copyFiles"></div>
     <p class="help">Clic sur un élément : le sélectionner · glisser un sommet ou un point · glisser l'élément : le déplacer en entier · petit rond au milieu d'un côté : ajouter un sommet · double-clic sur un sommet : le supprimer · Ctrl+Z : annuler · Échap : désélectionner.<br>
     Tente sélectionnée : R / Maj+R tourner de 15° · Suppr : supprimer · Ctrl+glisser : dupliquer.<br>
-    Puis « Copier data/….js » et collez à la place de tout le contenu du fichier.</p>
+    Puis « 💾 Enregistrer data/….js » (Ctrl+S) une fois le dossier data/ ouvert (Chrome / Edge) : les commentaires du fichier sont conservés.
+    Sinon « 📋 Copier data/….js » et collez à la place de tout le contenu du fichier.</p>
   </div>
 </div>
 
@@ -1030,13 +1031,15 @@ function drawHandles() {
 function markDirty() { dirty.add(sel.coll); updateCopyButtons(); }
 // annulation : instantané de toute la collection (gère aussi ajout / suppression / rotation)
 function pushUndo(coll = sel.coll) {
-  undoStack.push({ coll, data: JSON.parse(JSON.stringify(PLAN[coll])), idx: sel ? PLAN[sel.coll].indexOf(sel.item) : -1, selColl: sel?.coll });
+  undoStack.push({ coll, data: JSON.parse(JSON.stringify(PLAN[coll])), src: PLAN[coll].map((o) => srcIdx.get(o)),
+    idx: sel ? PLAN[sel.coll].indexOf(sel.item) : -1, selColl: sel?.coll });
   if (undoStack.length > 100) undoStack.shift();
 }
 function undoEdit() {
   const u = undoStack.pop();
   if (!u) return;
   PLAN[u.coll] = u.data;
+  u.src.forEach((k, i) => { if (k != null) srcIdx.set(u.data[i], k); });
   dirty.add(u.coll);
   const item = u.selColl === u.coll ? PLAN[u.coll][u.idx] : null;
   select(item ? u.coll : null, item);
@@ -1151,18 +1154,35 @@ function initMoveTool() {
 }
 function updateCopyButtons() {
   const box = $("copyFiles"); if (!box) return;
+  box.innerHTML = "";
   const colls = [...new Set([...(sel ? [sel.coll] : []), ...dirty])];
-  box.innerHTML = colls.length ? "" : `<span class="help">Sélectionnez un élément pour pouvoir copier son fichier.</span>`;
+  // dossier data/ : ouvrir / reconnecter / état
+  if (dataDir) {
+    box.appendChild(Object.assign(document.createElement("span"), { className: "help", textContent: `📂 ${dataDir.name}/ ouvert - Ctrl+S enregistre tout` }));
+  } else if ("showDirectoryPicker" in window) {
+    const o = document.createElement("button");
+    o.textContent = savedDir ? `🔗 Reconnecter le dossier ${savedDir.name}/` : "📂 Ouvrir le dossier data/";
+    o.title = "Pour enregistrer directement dans les fichiers (commentaires conservés)";
+    o.onclick = () => connectData(savedDir).catch((err) => { console.error(err); o.textContent = "Échec : " + err.message; });
+    box.appendChild(o);
+  }
+  if (!colls.length) box.appendChild(Object.assign(document.createElement("span"), { className: "help", textContent: "Sélectionnez un élément pour pouvoir enregistrer son fichier." }));
   for (const c of colls) {
     const b = document.createElement("button");
-    b.textContent = `📋 Copier data/${c}.js${dirty.has(c) ? " •" : ""}`;
-    b.title = dirty.has(c) ? "Modifié, pas encore copié" : "";
+    b.textContent = `${dataDir ? "💾 Enregistrer" : "📋 Copier"} data/${c}.js${dirty.has(c) ? " •" : ""}`;
+    b.title = dirty.has(c) ? "Modifié, pas encore enregistré" : "";
     b.classList.toggle("dirty", dirty.has(c));
-    b.onclick = async () => {
-      try { await navigator.clipboard.writeText(serializeFile(c)); dirty.delete(c); b.textContent = "Copié ✓ - collez dans le fichier"; b.classList.remove("dirty"); }
-      catch { b.textContent = "Copie impossible (voir console)"; console.log(serializeFile(c)); }
-      setTimeout(updateCopyButtons, 1600);
-    };
+    b.onclick = dataDir
+      ? async () => {
+        try { await saveColl(c); b.textContent = "Enregistré ✓"; b.classList.remove("dirty"); }
+        catch (err) { console.error(err); b.textContent = "Échec : " + err.message; }
+        setTimeout(updateCopyButtons, 1600);
+      }
+      : async () => {
+        try { await navigator.clipboard.writeText(serializeFile(c)); dirty.delete(c); b.textContent = "Copié ✓ - collez dans le fichier"; b.classList.remove("dirty"); }
+        catch { b.textContent = "Copie impossible (voir console)"; console.log(serializeFile(c)); }
+        setTimeout(updateCopyButtons, 1600);
+      };
     box.appendChild(b);
   }
 }
@@ -1172,10 +1192,28 @@ function updateCopyButtons() {
 const FILE_HEADERS = {
   zones: `/* Zones (polygones colorés)
    Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
-   group (optionnel) : rattache la zone à une super-zone (data/groups.js), qui lui donne sa couleur
-   note (optionnel) : texte affiché au survol · tentes (optionnel) : nombre de tentes, additionné par super-zone
-   color (optionnel) : couleur propre à la zone, prioritaire sur group et type, ex. color: "#e11d48"
-   hidden (optionnel) : true = élément masqué (plutôt que de le commenter) */`,
+
+   Champs :
+     id       identifiant unique (utilisé par les tentes : data/tents.js → zone)
+     type     clé de PLAN.zoneTypes (index.html) : entree, parking, distribution,
+              intendance, logistique, animation, spi, couchages
+     name     nom affiché sur le plan
+     points   contour [[x,y], [x,y], ...]
+   Optionnels :
+     group    super-zone (data/groups.js), qui donne sa couleur à la zone
+     color    couleur propre, prioritaire sur group et type, ex. "#e11d48"
+     note     texte affiché au survol
+     tentes   nombre de tentes prévues, additionné par super-zone
+     labelAt  [x,y] position du nom (sinon : centre du polygone)
+     sub      sous-titre sous le nom
+     hidden   true pour masquer la zone
+
+   L'ordre compte : une zone déclarée plus bas est dessinée par-dessus.
+
+   Modèle :
+   { id: "id", type: "couchages", name: "Nom", group: "bleu",
+     points: [[0,0], [10,0], [10,10]] },
+*/`,
   groups: `/* Super-zones (unités) : regroupent plusieurs zones sous une même couleur.
    Dans data/zones.js, ajoutez  group: "rouge"  à une zone pour l'y rattacher.
    - color   : couleur appliquée à toutes les zones du groupe
@@ -1202,15 +1240,7 @@ FILE_HEADERS.tents = `/* Tentes placées (rectangles à l'échelle sur le plan)
    - rotate : (optionnel) angle en degrés
    - type   : (optionnel) clé de PLAN.tentTypes (défaut : "6p")
    Si une zone a des tentes ici, c'est ce nombre qui compte ; sinon on prend son champ tentes. */`;
-const FILE_FOOTERS = {
-  zones: `
-/*
-  { id : "id", type : "type", name : "name",
-    points : [[0, 0], [10, 10]]
-  },
-*/
-`,
-};
+const FILE_FOOTERS = {};
 function serKey(k) { return /^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k); }
 function serVal(v) {
   if (Array.isArray(v)) {
@@ -1230,12 +1260,239 @@ function serializeFile(coll) {
     `PLAN.${coll} = [\n` + PLAN[coll].map(serItem).join("\n") + "\n];\n" + (FILE_FOOTERS[coll] || "");
 }
 
+/* --- enregistrement direct dans data/ (Chrome / Edge : File System Access API) ---
+   Le fichier est relu puis modifié sur place : seules les valeurs changées sont réécrites.
+   Commentaires, sections, ordre et mise en forme sont conservés. Les éléments ajoutés
+   sont écrits en fin de liste ; un élément supprimé garde les commentaires qui le précédaient. */
+const EDIT_COLLS = ["zones", "groups", "forbidden", "paths", "pois", "tents"];
+let dataDir = null, savedDir = null;   // dossier ouvert / dossier mémorisé (à reconnecter)
+const srcFiles = {};                    // coll -> { text, parsed }
+const srcIdx = new WeakMap();           // élément de PLAN[coll] -> son index dans le fichier
+
+// comparaison indépendante de l'ordre des clés
+const canon = (v) => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x);
+
+// --- lecture du texte JS (chaînes et commentaires sautés)
+function skipWs(t, i) {
+  for (;;) {
+    while (i < t.length && /\s/.test(t[i])) i++;
+    if (t.startsWith("//", i)) { const j = t.indexOf("\n", i); i = j < 0 ? t.length : j; }
+    else if (t.startsWith("/*", i)) { const j = t.indexOf("*/", i + 2); i = j < 0 ? t.length : j + 2; }
+    else return i;
+  }
+}
+function skipString(t, i) {
+  const q = t[i];
+  for (i++; i < t.length; i++) { if (t[i] === "\\") i++; else if (t[i] === q) return i + 1; }
+  throw new Error("chaîne non terminée");
+}
+// fin d'une valeur (s'arrête avant , } ] du même niveau) : index après son dernier caractère
+function skipValue(t, i) {
+  let depth = 0, end = i;
+  for (;;) {
+    i = skipWs(t, i);
+    if (i >= t.length) throw new Error("fin de fichier inattendue");
+    const c = t[i];
+    if (depth === 0 && (c === "," || c === "}" || c === "]")) return end;
+    if (c === '"' || c === "'" || c === "`") { i = skipString(t, i); end = i; continue; }
+    if ("{[(".includes(c)) depth++; else if ("}])".includes(c)) depth--;
+    end = ++i;
+  }
+}
+// clés d'un objet { ... } : positions de la clé et de sa valeur
+function parseEntries(b) {
+  const entries = [];
+  let i = 1;
+  for (;;) {
+    i = skipWs(b, i);
+    if (b[i] === "}") return entries;
+    const kStart = i;
+    let key;
+    if (b[i] === '"' || b[i] === "'") { const j = skipString(b, i); key = Function("return " + b.slice(i, j))(); i = j; }
+    else {
+      const m = /^[A-Za-z_$][\w$]*/.exec(b.slice(i, i + 100));
+      if (!m) throw new Error("clé illisible : " + b.slice(i, i + 30));
+      key = m[0]; i += key.length;
+    }
+    i = skipWs(b, i);
+    if (b[i] !== ":") throw new Error(`« : » attendu après ${key}`);
+    const vStart = skipWs(b, i + 1), vEnd = skipValue(b, vStart);
+    entries.push({ key, kStart, vStart, vEnd });
+    i = skipWs(b, vEnd);
+    if (b[i] === ",") i++;
+  }
+}
+// découpe « PLAN.coll = [ ... ] » en : début, éléments (commentaires avant + texte + virgule), fin
+function parseSource(text, coll) {
+  const m = new RegExp(`PLAN\\.${coll}\\s*=\\s*\\[`).exec(text);
+  if (!m) throw new Error(`« PLAN.${coll} = [ » introuvable`);
+  const items = [];
+  let i = m.index + m[0].length, prev = i;
+  for (;;) {
+    i = skipWs(text, i);
+    if (text[i] === "]") break;
+    if (text[i] !== "{") throw new Error(`élément ${items.length + 1} : « { » attendu`);
+    const start = i, end = skipValue(text, i), j = skipWs(text, end);
+    const sepEnd = text[j] === "," ? j + 1 : end;
+    const body = text.slice(start, end);
+    items.push({ trivia: text.slice(prev, start), body, sep: text.slice(end, sepEnd),
+      entries: parseEntries(body), data: Function("return (" + body + ")")() });
+    i = prev = sepEnd;
+  }
+  return { head: text.slice(0, m.index + m[0].length), items, tail: text.slice(prev) };
+}
+function evalColl(text, coll) { const P = {}; Function("PLAN", text)(P); return P[coll]; }
+
+// --- écriture : texte d'origine + modifications minimales
+const isSet = (o, k) => Object.hasOwn(o, k) && o[k] !== undefined;
+function patchItem(it, cur) {
+  const b = it.body, E = it.entries, edits = [];
+  E.forEach((en, n) => {
+    if (!isSet(cur, en.key)) { // clé supprimée
+      if (E[n + 1]) edits.push([en.kStart, E[n + 1].kStart, ""]);
+      else if (n > 0) edits.push([E[n - 1].vEnd, en.vEnd, ""]);
+      else edits.push([en.kStart, en.vEnd, ""]);
+    } else if (canon(cur[en.key]) !== canon(it.data[en.key])) edits.push([en.vStart, en.vEnd, serVal(cur[en.key])]);
+  });
+  const added = Object.keys(cur).filter((k) => isSet(cur, k) && !E.some((en) => en.key === k));
+  if (added.length) { // ajoutées après la dernière clé conservée hors points (même ligne que le nom)
+    const txt = added.map((k) => `${serKey(k)}: ${serVal(cur[k])}`).join(", ");
+    const kept = E.filter((en) => isSet(cur, en.key)), anchor = kept.filter((en) => en.key !== "points").pop();
+    if (anchor) edits.push([anchor.vEnd, anchor.vEnd, ", " + txt]);
+    else if (kept.length) edits.push([kept[0].kStart, kept[0].kStart, txt + ", "]);
+    else edits.push([1, 1, " " + txt]);
+  }
+  edits.sort((x, y) => y[0] - x[0] || y[1] - x[1]);
+  let s = b;
+  for (const [x, y, r] of edits) s = s.slice(0, x) + r + s.slice(y);
+  return s;
+}
+function buildSource(coll) {
+  const { head, items, tail } = srcFiles[coll].parsed, cur = PLAN[coll];
+  const lastTrivia = items.at(-1)?.trivia;
+  const newTrivia = lastTrivia && !/\S/.test(lastTrivia) ? lastTrivia : "\n  ";
+  const parts = [], remap = new Map();
+  const present = new Set(cur.map((o) => srcIdx.get(o)).filter((k) => k != null));
+  let next = 0;
+  const flushDeleted = (upto) => { // éléments supprimés : on garde leurs commentaires
+    for (; next < upto; next++)
+      if (!present.has(next) && /\S/.test(items[next].trivia)) parts.push({ trivia: items[next].trivia.replace(/\s+$/, "") });
+  };
+  for (const o of cur) {
+    const k = srcIdx.get(o);
+    if (k != null && k >= next) {
+      flushDeleted(k);
+      const it = items[k];
+      remap.set(k, parts.filter((p) => p.text).length);
+      parts.push({ trivia: it.trivia, text: canon(o) === canon(it.data) ? it.body : patchItem(it, o), sep: it.sep });
+      next = k + 1;
+    } else parts.push({ trivia: newTrivia, text: serItem(o).trim().replace(/,$/, ""), sep: "," });
+  }
+  flushDeleted(items.length);
+  const lastText = parts.findLastIndex((p) => p.text);
+  const out = head + parts.map((p, i) => p.text == null ? p.trivia
+    : p.trivia + p.text + (p.sep.includes(",") || i === lastText ? p.sep : ",")).join("") + tail;
+  return { text: out, remap };
+}
+
+// --- fichiers
+async function readData(coll) { return (await (await dataDir.getFileHandle(coll + ".js")).getFile()).text(); }
+function loadSource(coll, text, replaceData) {
+  const parsed = parseSource(text, coll);
+  srcFiles[coll] = { text, parsed };
+  if (replaceData) PLAN[coll] = parsed.items.map((it) => structuredClone(it.data));
+  if (PLAN[coll].length === parsed.items.length) PLAN[coll].forEach((o, i) => srcIdx.set(o, i));
+  else console.warn(`data/${coll}.js ne correspond pas au plan affiché : ses éléments seront réécrits.`);
+}
+async function saveColl(coll) {
+  const disk = await readData(coll);
+  if (disk !== srcFiles[coll].text &&
+      !confirm(`data/${coll}.js a été modifié en dehors de la page.\nOK : écraser avec le plan affiché (ces modifications extérieures seront perdues).\nAnnuler : ne rien enregistrer.`))
+    throw new Error("annulé");
+  const { text, remap } = buildSource(coll);
+  // garde-fou : le fichier produit doit redonner exactement les données du plan
+  let check;
+  try { check = evalColl(text, coll); } catch (err) { console.log(text); throw new Error("fichier généré invalide (voir console)"); }
+  if (canon(check) !== canon(PLAN[coll])) { console.log(text); throw new Error("vérification échouée (voir console)"); }
+  const w = await (await dataDir.getFileHandle(coll + ".js")).createWritable();
+  await w.write(text); await w.close();
+  for (const u of undoStack) if (u.coll === coll) u.src = u.src.map((k) => remap.get(k));
+  loadSource(coll, text, false);
+  dirty.delete(coll);
+  updateCopyButtons();
+}
+async function saveAll() {
+  for (const c of [...dirty]) {
+    try { await saveColl(c); } catch (err) { console.error(`data/${c}.js :`, err); alert(`data/${c}.js : ${err.message}`); }
+  }
+}
+
+// --- dossier : choix, mémorisation (IndexedDB), rechargement quand le fichier change à côté
+function idb(mode, fn) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("wetib-plan", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const tx = r.result.transaction("kv", mode), q = fn(tx.objectStore("kv"));
+      tx.oncomplete = () => res(q.result); tx.onerror = () => rej(tx.error);
+    };
+  });
+}
+async function connectData(handle) {
+  const picked = handle || await showDirectoryPicker({ id: "wetib-data", mode: "readwrite" });
+  if (await picked.queryPermission({ mode: "readwrite" }) !== "granted" &&
+      await picked.requestPermission({ mode: "readwrite" }) !== "granted") throw new Error("accès refusé");
+  let dir = picked; // dossier du projet choisi au lieu de data/ : on descend dedans
+  try { await dir.getFileHandle("zones.js"); } catch { dir = await dir.getDirectoryHandle("data"); }
+  dataDir = dir;
+  for (const c of EDIT_COLLS) {
+    try { loadSource(c, await readData(c), !dirty.has(c)); }
+    catch (err) { dataDir = null; throw new Error(`data/${c}.js : ${err.message}`); }
+  }
+  savedDir = picked;
+  try { await idb("readwrite", (s) => s.put(picked, "dataDir")); } catch {}
+  undoStack.length = 0;
+  if (sel) select(null);
+  render(); updateCopyButtons();
+}
+async function reloadChanged() {
+  if (!dataDir) return;
+  let changed = false;
+  for (const c of EDIT_COLLS) {
+    if (dirty.has(c)) continue;
+    try {
+      const text = await readData(c);
+      if (text === srcFiles[c]?.text) continue;
+      loadSource(c, text, true);
+      changed = true;
+      for (let i = undoStack.length - 1; i >= 0; i--) if (undoStack[i].coll === c) undoStack.splice(i, 1);
+      if (sel?.coll === c) select(null);
+    } catch (err) { console.warn(`data/${c}.js non rechargé :`, err.message); }
+  }
+  if (changed) render();
+}
+async function initDataDir() {
+  if (!("showDirectoryPicker" in window)) return;
+  try { savedDir = await idb("readonly", (s) => s.get("dataDir")) || null; } catch {}
+  // déjà autorisé (même onglet rechargé) : connexion directe
+  if (savedDir && await savedDir.queryPermission({ mode: "readwrite" }).catch(() => "") === "granted")
+    connectData(savedDir).catch((err) => console.warn(err));
+  updateCopyButtons();
+  addEventListener("focus", reloadChanged); // fichier modifié dans l'éditeur : le plan suit
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && dataDir) { e.preventDefault(); saveAll(); }
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   buildToolbar();
   render();
   initEdit();
   initZoom();
   initLegend();
+  initDataDir();
 });
 </script>
 
