@@ -213,10 +213,13 @@ const PLAN = {
   .map.tool-move svg { cursor: default; }
   .map.tool-move [data-coll] { cursor: move; }
   .map.tool-move .group-outline { pointer-events: stroke; }
-  .tent-body { stroke: rgba(15,23,42,.9); stroke-width: 1; vector-effect: non-scaling-stroke; fill-opacity: .92; }
-  .tent-ridge, .tent-door { fill: none; stroke-width: 1; vector-effect: non-scaling-stroke; }
-  .tent-ridge { stroke: rgba(255,255,255,.9); }
-  .tent-door { stroke: rgba(15,23,42,.75); }
+  /* tente vue du dessus : toit à 2 pans (clair / ombré) + pignons, porte côté droit */
+  .tent-body { stroke: rgba(15,23,42,.7); stroke-width: .8; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .tent-shade { pointer-events: none; }
+  .tent-light { fill: #fff; fill-opacity: .3; }
+  .tent-dark { fill: #000; fill-opacity: .25; }
+  .tent-end { fill: #000; fill-opacity: .1; }
+  .tent-door { fill: #0f172a; fill-opacity: .55; }
   .tent.orphan .tent-body { fill: #9ca3af; stroke: #dc2626; stroke-dasharray: 3 2; }
   #plan.focus .tent:not(.hl) { opacity: .15; }
   .tent-source { margin: 8px 0 4px; padding: 7px 10px; border: 1px dashed #fbbf24; border-radius: 8px; cursor: grab; user-select: none; touch-action: none; }
@@ -525,9 +528,13 @@ function render() {
     const [x, y] = t.point;
     const g = S("g", { class: "tent hl-target" + (z ? "" : " orphan"), "data-coll": "tents", "data-idx": i,
       "data-group": z?.group, "data-ztype": z?.type, transform: `translate(${x},${y}) rotate(${t.rotate || 0})` }, gT);
-    S("rect", { class: "tent-body", x: -L / 2, y: -W / 2, width: L, height: W, rx: W * 0.12, fill: z ? zoneColor(z) : null }, g);
-    S("line", { class: "tent-ridge", x1: -L / 2 + L * 0.1, y1: 0, x2: L / 2 - L * 0.22, y2: 0 }, g);
-    S("path", { class: "tent-door", d: `M${L / 2},${-W * 0.25} L${L / 2 - L * 0.2},0 L${L / 2},${W * 0.25}` }, g);
+    // toit : faîtage plus court que la tente, pans clair (haut) / ombré (bas), pignons aux bouts
+    const a = L / 2, b = W / 2, e = Math.min(W * 0.4, L * 0.25);
+    S("rect", { class: "tent-body", x: -a, y: -b, width: L, height: W, rx: W * 0.08, fill: z ? zoneColor(z) : null }, g);
+    S("path", { class: "tent-shade tent-light", d: `M${-a},${-b}H${a}L${a - e},0H${-a + e}Z` }, g);
+    S("path", { class: "tent-shade tent-dark", d: `M${-a},${b}H${a}L${a - e},0H${-a + e}Z` }, g);
+    S("path", { class: "tent-shade tent-end", d: `M${-a},${-b}L${-a + e},0L${-a},${b}Z` }, g);
+    S("path", { class: "tent-shade tent-door", d: `M${a},${-b * 0.55}L${a - e * 0.7},0L${a},${b * 0.55}Z` }, g);
     if (z) { // survol d'une tente = survol de sa zone (surbrillance + infobulle)
       attachTip(g, zoneTips[z.id]);
       g.addEventListener("mouseenter", () => $("zone-" + z.id)?.classList.add("hover"));
@@ -657,7 +664,7 @@ function renderLegend() {
   const persTxt = (pers, places) => `<span title="personnes attendues"${pers > places ? ' style="color:#dc2626"' : ""}>${pers} pers.</span>`;
   const placedTents = PLAN.tents.filter((t) => !t.hidden);
   const orphans = placedTents.filter((t) => !t.zone).length;
-  const tentSw = (() => { const tt = tentType({}); return `<svg width="26" height="16" style="background:#57534e;border-radius:3px"><rect x="4" y="3" width="18" height="10" rx="1.5" fill="#e7e5e4" stroke="#111" stroke-width="1"/><line x1="6" y1="8" x2="17" y2="8" stroke="#fff"/></svg>`; })();
+  const tentSw = (() => { const tt = tentType({}); return `<svg width="26" height="16" style="background:#57534e;border-radius:3px"><rect x="4" y="3" width="18" height="10" rx="1" fill="#d6d3d1" stroke="#111" stroke-width=".8"/><path d="M4,3H22L18,8H8Z" fill="#fff" fill-opacity=".45"/><path d="M4,13H22L18,8H8Z" fill="#000" fill-opacity=".25"/><path d="M22,5.2L19.2,8L22,10.8Z" fill="#0f172a" fill-opacity=".55"/></svg>`; })();
   const campArea = PLAN.zones.filter((z) => z.type === "couchages").reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
   $("legend").innerHTML = `
     ${usedG.length ? "<h2>\"Villages\"</h2>" : ""}
