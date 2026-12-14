@@ -68,9 +68,23 @@ PLAN.zones = [
 
   /* ================= VILLAGE ORANGE - Sainte-Baume ================= */
 
-  { id: "orange", type: "couchages", name: "Orange", group: "orange", color: "#f97316", tentes: 70,
-    note: "Sainte-Baume : sous-bois bas 15 tentes · champ 53 × 25 m 35 tentes · ligne élec 10 tentes · chemin 10 tentes",
-    points: [[297,436],[233,372],[202,464],[143,569],[135,591],[163,608],[156,651],[270,692],[317,726],[322,659],[314,575],[301,514],[305,447]] },
+  // { id: "orange", type: "couchages", name: "Orange", group: "orange", color: "#f97316", tentes: 70,
+  //   note: "Sainte-Baume : sous-bois bas 15 tentes · champ 53 × 25 m 35 tentes · ligne élec 10 tentes · chemin 10 tentes",
+  //   points: [[297,436],[233,372],[202,464],[143,569],[135,591],[163,608],[156,651],[270,692],[317,726],[322,659],[314,575],[301,514],[305,447]] },
+
+  { id: "stbaume_champs", type: "couchages", name: "Champ", group: "orange", color: "#f97316", tentes: 35,
+    note: "Sainte-Baume : champ 53 x 25 m 35 tentes",
+    points: [[167,608],[222,635],[253,659],[255,685],[157,650]] },
+  { id: "stbaume_sous_bois", type: "couchages", name: "Sous-bois", group: "orange", color: "#f97316", tentes: 15,
+    note: "Sainte-Baume : sous-bois bas 15 tentes",
+    points: [[283,559],[314,572],[320,634],[321,674],[254,657],[230,612],[259,610]] },
+  { id: "stbaume_ligne", type: "couchages", name: "Ligne elec", group: "orange", color: "#f97316", tentes: 10,
+    note: "Sainte-Baume : ligne élec 10 tentes",
+    points: [[137,590],[165,608],[202,564],[219,524],[254,521],[259,495],[219,476],[200,472],[177,526]] },
+  { id: "stbaume_chemin", type: "couchages", name: "Chemin", group: "orange", color: "#f97316", tentes: 10,
+    note: "Sainte-Baume : chemin 10 tentes",
+    points: [[147,558],[154,561],[175,528],[215,431],[205,429]] },
+
 
   { id: "distribution-orange", type: "distribution", name: "Distribution Orange", group: "orange", color: "#14b8a6",
     points: [[219,524],[203,564],[243,599],[270,568]] },
