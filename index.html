@@ -141,7 +141,7 @@ const PLAN = {
     padding: 16px 20px; align-items: start;
   }
   .map {
-    background: #111; border-radius: 12px; overflow: hidden; position: relative;
+    background: #fff; border-radius: 12px; overflow: hidden; position: relative;
     box-shadow: 0 1px 3px rgba(0,0,0,.15), 0 8px 24px rgba(0,0,0,.08);
     justify-self: center; width: 100%;
     max-width: calc((100vh - 120px) * 707 / 735);
@@ -277,6 +277,43 @@ const PLAN = {
     main { grid-template-columns: 1fr; }
     .map { max-width: none; }
   }
+  /* téléphone / tablette : carte plein écran, calques dans un menu, légende en volet.
+     Pas d'édition (bouton masqué, et setEdit refuse sur écran tactile). */
+  .mobile-only { display: none; }
+  @media screen and (max-width: 900px) {
+    body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    header { flex: none; position: relative; z-index: 6; flex-wrap: nowrap; padding: 8px 12px; gap: 10px; }
+    .titles { min-width: 0; }
+    .titles h1 { font-size: 19px; }
+    .titles p { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mobile-only { display: inline-flex; }
+    #menuBtn, #sheetBtn {
+      font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--line); background: var(--ink); color: #fff; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    #menuBtn { margin-left: auto; flex: none; }
+    .toolbar {
+      display: none; position: absolute; top: 100%; left: 0; right: 0; padding: 10px 12px 14px; gap: 8px;
+      background: var(--card); border-bottom: 1px solid var(--line); box-shadow: 0 10px 24px rgba(0,0,0,.18);
+    }
+    header.menu-open .toolbar { display: flex; }
+    .toolbar button { font-size: 14px; padding: 8px 13px; }
+    .toolbar button.edit, .toolbar .sep, #btnLegend { display: none; }
+    main { flex: 1; min-height: 0; display: block; position: relative; padding: 0; }
+    .map { height: 100%; width: 100%; max-width: none; border-radius: 0; box-shadow: none; }
+    .map svg { width: 100%; height: 100%; }
+    #sheetBtn { position: absolute; left: 12px; bottom: 12px; z-index: 5; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+    aside {
+      display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 55%;
+      overflow-y: auto; overscroll-behavior: contain; border-radius: 16px 16px 0 0; border: 0;
+      padding: 16px 16px calc(64px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px rgba(0,0,0,.25); font-size: 14px;
+    }
+    aside.sheet-open { display: block; }
+    .legend-list { gap: 8px; }
+    .legend-list .count { font-size: 12px; }
+    .legend-list li.clickable { padding: 4px 6px; }
+    #tip { max-width: min(280px, calc(100vw - 16px)); }
+  }
 
   /* --- Impression A3 paysage --- */
   @page { size: A3 landscape; margin: 10mm; }
@@ -303,6 +340,7 @@ const PLAN = {
     <h1 id="title"></h1>
     <p id="subtitle"></p>
   </div>
+  <button id="menuBtn" class="mobile-only" aria-expanded="false">☰ Calques</button>
   <nav class="toolbar" id="toolbar" aria-label="Calques"></nav>
 </header>
 
@@ -326,6 +364,7 @@ const PLAN = {
     </svg>
   </div>
   <aside id="legend"></aside>
+  <button id="sheetBtn" class="mobile-only">Légende ▴</button>
 </main>
 
 <div id="tip" hidden></div>
@@ -418,6 +457,7 @@ const fmtLen = (px) => "≈ " + Math.round(px * mpp()) + " m";
 /* --- tooltip --- */
 const tip = $("tip");
 function attachTip(el, html) {
+  el._tip = html; // utilisé au toucher (pas de survol sur mobile)
   el.addEventListener("mousemove", (e) => {
     if (editMode) return;
     tip.innerHTML = html; tip.hidden = false;
@@ -725,12 +765,13 @@ function applyPoiFilter() {
 }
 function initLegend() {
   const lg = $("legend");
-  lg.addEventListener("mouseover", (e) => {
+  lg.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse") return;
     const li = e.target.closest("li[data-fk]");
     const fk = li ? li.dataset.fk : null, add = e.ctrlKey || e.metaKey;
     if (fk !== hoverFocus || add !== hoverAdd) { hoverFocus = fk; hoverAdd = add; applyFocus(); }
   });
-  lg.addEventListener("mouseleave", () => { hoverFocus = null; applyFocus(); });
+  lg.addEventListener("pointerleave", () => { hoverFocus = null; applyFocus(); });
   lg.addEventListener("click", (e) => {
     const li = e.target.closest("li[data-fk], li[data-poi]");
     if (!li) return;
@@ -798,6 +839,7 @@ function buildToolbar() {
   // légende
   const lg = document.createElement("button");
   lg.innerHTML = `<span class="dot"></span>Légende`;
+  lg.id = "btnLegend"; // masqué sur mobile : le volet « Légende ▴ » le remplace
   const setLegend = (on) => {
     PLAN.display.legende = on;
     lg.setAttribute("aria-pressed", on);
@@ -890,6 +932,20 @@ function resetView() {
   view = { x: 0, y: 0, w: PLAN.image.width, h: PLAN.image.height };
   applyView();
 }
+function initMobile() {
+  const header = document.querySelector("header"), mb = $("menuBtn");
+  mb.onclick = () => { const o = header.classList.toggle("menu-open"); mb.setAttribute("aria-expanded", o); };
+  // un tap hors du menu le referme
+  document.addEventListener("pointerdown", (e) => {
+    if (header.classList.contains("menu-open") && !header.contains(e.target)) { header.classList.remove("menu-open"); mb.setAttribute("aria-expanded", false); }
+  });
+  const sb = $("sheetBtn"), lg = $("legend");
+  sb.onclick = () => {
+    const o = lg.classList.toggle("sheet-open");
+    sb.textContent = o ? "Fermer ▾" : "Légende ▴";
+    tip.hidden = true;
+  };
+}
 function initZoom() {
   const svg = $("plan");
   svg.addEventListener("wheel", (e) => {
@@ -904,31 +960,90 @@ function initZoom() {
     applyView();
   }, { passive: false });
 
-  let start = null;
+  // glisser (souris ou 1 doigt), pincer (2 doigts), double-tap (zoom ×2), tap (infobulle)
+  let start = null, pinch = null, lastTap = null;
+  const touches = new Map();
+  const upp = () => 1 / svg.getScreenCTM().a; // unités du plan par pixel écran
+  const zoomAt = (sx, sy, f) => { // zoom de facteur f (< 1 = rapproche) autour du point écran (sx, sy)
+    const m = svg.getScreenCTM(), ux = (sx - m.e) / m.a, uy = (sy - m.f) / m.d;
+    const oldW = view.w; view.w *= f; clampView();
+    const r = view.w / oldW;
+    view.x = ux - (ux - view.x) * r; view.y = uy - (uy - view.y) * r;
+    applyView();
+  };
+  const startPan = (e) => { start = { cx: e.clientX, cy: e.clientY, x: view.x, y: view.y, id: e.pointerId }; };
   svg.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 && e.button !== 1) return; // clic gauche ou molette
+    if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return; // clic gauche ou molette
     if (e.button === 1) e.preventDefault();          // pas de défilement automatique du navigateur
-    start = { cx: e.clientX, cy: e.clientY, x: view.x, y: view.y, id: e.pointerId };
+    if (e.pointerType !== "mouse") {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) { // début du pincement : on fige le point du plan sous le milieu des doigts
+        const [p, q] = [...touches.values()], m = svg.getScreenCTM();
+        const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+        pinch = { d: Math.hypot(p.x - q.x, p.y - q.y), w: view.w, ux: (mx - m.e) / m.a, uy: (my - m.f) / m.d,
+                  ox: m.e + m.a * view.x, oy: m.f + m.d * view.y, a: m.a };
+        start = null; dragged = true; tip.hidden = true;
+        return;
+      }
+    }
+    startPan(e);
     dragged = false;
   });
   // certains navigateurs lancent le défilement auto au mousedown molette
   svg.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
   svg.addEventListener("pointermove", (e) => {
-    if (!start) return;
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size >= 2) {
+      const [p, q] = [...touches.values()];
+      const d = Math.hypot(p.x - q.x, p.y - q.y) || 1, mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+      view.w = pinch.w * pinch.d / d; clampView();
+      const a = pinch.a * pinch.w / view.w; // pixels écran par unité après zoom
+      view.x = pinch.ux - (mx - pinch.ox) / a; view.y = pinch.uy - (my - pinch.oy) / a;
+      applyView();
+      return;
+    }
+    if (!start || e.pointerId !== start.id) return;
     const dx = e.clientX - start.cx, dy = e.clientY - start.cy;
-    if (!dragged && Math.hypot(dx, dy) < 4) return;
-    if (!dragged) { dragged = true; svg.setPointerCapture(start.id); $("mapWrap").classList.add("dragging"); }
-    const s = view.w / svg.getBoundingClientRect().width;
+    if (!dragged && Math.hypot(dx, dy) < (e.pointerType === "mouse" ? 4 : 8)) return;
+    if (!dragged) { dragged = true; svg.setPointerCapture(start.id); $("mapWrap").classList.add("dragging"); tip.hidden = true; }
+    const s = upp();
     view.x = start.x - dx * s; view.y = start.y - dy * s;
     applyView();
   });
-  const end = () => {
+  const end = (e) => {
+    const wasTap = !dragged && !pinch && start && e.type === "pointerup";
+    touches.delete(e.pointerId);
+    if (pinch) {
+      if (touches.size < 2) pinch = null;
+      if (touches.size === 1) { // il reste un doigt : il continue à déplacer, sans saut
+        const [id, p] = [...touches.entries()][0];
+        start = { cx: p.x, cy: p.y, x: view.x, y: view.y, id };
+      } else start = null;
+      return;
+    }
     start = null;
     $("mapWrap").classList.remove("dragging");
     setTimeout(() => (dragged = false), 0); // laisse passer le "click" qui suit le relâchement
+    if (!wasTap || e.pointerType === "mouse" || editMode) return;
+    // toucher : double-tap = zoom ×2 ; tap simple = infobulle de l'élément touché
+    const now = Date.now();
+    if (lastTap && now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+      lastTap = null; tip.hidden = true;
+      zoomAt(e.clientX, e.clientY, 0.5);
+      return;
+    }
+    lastTap = { t: now, x: e.clientX, y: e.clientY };
+    let el = e.target;
+    while (el && el !== svg && !el._tip) el = el.parentNode;
+    if (el && el._tip) {
+      tip.innerHTML = el._tip; tip.hidden = false;
+      tip.style.left = Math.max(8, Math.min(e.clientX - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 8)) + "px";
+      tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 16) + "px";
+    } else tip.hidden = true;
   };
   svg.addEventListener("pointerup", end);
   svg.addEventListener("pointercancel", end);
+  addEventListener("resize", () => applyView());
 
   // impression : toujours la vue entière
   let saved = null;
@@ -950,7 +1065,9 @@ function svgPoint(evt) {
   const p = pt.matrixTransform(svg.getScreenCTM().inverse());
   return [Math.round(p.x), Math.round(p.y)];
 }
+const isTouchDevice = () => matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 function setEdit(on) {
+  if (on && isTouchDevice()) return; // pas d'édition sur téléphone / tablette
   editMode = on;
   $("btnEdit").setAttribute("aria-pressed", on);
   $("mapWrap").classList.toggle("editing", on);
@@ -1556,6 +1673,7 @@ document.addEventListener("DOMContentLoaded", () => {
   render();
   initEdit();
   initZoom();
+  initMobile();
   initLegend();
   initDataDir();
 });
