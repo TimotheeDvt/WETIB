@@ -1,6 +1,7 @@
 /* Points d'intérêt
    Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
-   Format : { type: "eau", point: [x, y], name: "…", note: "…" } */
+   Format : { type: "eau", point: [x, y], name: "…", note: "…" }
+   nombre (optionnel) : nombre d'unités à cet endroit (ex. 8 toilettes), compté dans la légende */
 PLAN.pois = [
   { type: "eau", point: [563, 305], name: "Point d'eau" },
   { type: "eau", point: [500, 410], name: "Point d'eau" },
@@ -13,5 +14,11 @@ PLAN.pois = [
   { type: "distribution", point: [394, 349], name: "Distribution Bleu" },
   { type: "distribution", point: [400, 397], name: "Distribution Rouge/Compa" },
   { type: "distribution", point: [527, 377], name: "Distribution Farfa/Orga" },
+  { type: "sanitaires", point: [540, 346], name: "Sanitaires Farfa", nombre: 4 },
+  { type: "sanitaires", point: [207, 555], name: "Sanitaires Orange", nombre: 8 },
+  { type: "sanitaires", point: [346, 369], name: "Sanitaires Bleu", nombre: 7 },
+  { type: "sanitaires", point: [410, 326], name: "Sanitaires Rouge", nombre: 5 },
+  { type: "sanitaires", point: [475, 545], name: "Sanitaires Compa", nombre: 2 },
+  { type: "sanitaires", point: [479, 430], name: "Sanitaires Centraux", nombre: 5 },
   { type: "electricite", point: [506, 346], name: "Arrivée électrique", hidden: true },
 ];
