@@ -49,7 +49,7 @@ const PLAN = {
     chemins:         true,   // routes, pistes, chemins
     pointsInteret:   true,   // pictos (eau, sanitaires...)
     zonesInterdites: true,   // hachures rouges
-    etiquettes:      false,   // noms des zones et étiquettes libres
+    etiquettes:      "labels", // "rien" | "labels" (étiquettes libres + noms des super-zones) | "tout"
     surfaces:        false,   // surface (m²) sous le nom des zones
     legende:         true,   // panneau de légende à droite
   },
@@ -130,6 +130,8 @@ const PLAN = {
   .toolbar button .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: .35; }
   .toolbar button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
   .toolbar button[aria-pressed="true"] .dot { opacity: 1; background: #4ade80; }
+  .toolbar button[aria-pressed="mixed"] { background: #475569; color: #fff; border-color: #475569; }
+  .toolbar button[aria-pressed="mixed"] .dot { opacity: 1; background: #fbbf24; }
   .toolbar button.edit[aria-pressed="true"] { background: #b45309; border-color: #b45309; }
 
   main {
@@ -184,7 +186,9 @@ const PLAN = {
   .group-casing { stroke: rgba(0,0,0,.55); stroke-width: 5; }
   .group-outline { stroke-width: 2.5; stroke-dasharray: 9 5; }
   .lbl-group { font-size: 16px; font-weight: 800; letter-spacing: .08em; stroke: rgba(15,23,42,.9); stroke-width: 4px; }
-  #plan.hide-etiquettes .forbidden-labels { display: none; }
+  /* bouton « Étiquettes » à 3 états */
+  #plan.lbl-rien #etiquettes, #plan.lbl-rien #super-zones-labels, #plan.lbl-rien .forbidden-labels { display: none; }
+  #plan.lbl-labels .zone-label, #plan.lbl-labels .forbidden-labels { display: none; }
   .forbidden polygon { stroke: #dc2626; stroke-width: 2; fill: url(#hatch); }
   .poi { cursor: default; }
   .poi:hover circle { stroke-width: 3.5; }
@@ -477,7 +481,7 @@ function render() {
   }
 
   // zones interdites (leurs noms restent dans ce calque pour être au-dessus des hachures,
-  // et sont masqués avec le bouton « Étiquettes » via la classe .forbidden-labels)
+  // et sont masqués avec le bouton « Étiquettes » via la classe .forbidden-labels, sauf en mode « tout »)
   const gFP = S("g", {}, gF), gFL = S("g", { class: "forbidden-labels" }, gF);
   for (const z of PLAN.forbidden) {
     if (z.hidden) continue;
@@ -547,10 +551,11 @@ function render() {
 
   // étiquettes libres
   for (const l of PLAN.labels) {
+    const [x, y] = l.points || l.point || [l.x, l.y]; // points: [x, y]  (ancien format x:, y: accepté)
     S("text", {
       class: "lbl lbl-free", fill: l.color || "#fff", "font-size": l.size || 11,
       "font-style": l.italic ? "italic" : null,
-    }, keepSize(gL, l.x, l.y, l.rotate ? `rotate(${l.rotate})` : "")).textContent = l.text;
+    }, keepSize(gL, x, y, l.rotate ? `rotate(${l.rotate})` : "")).textContent = l.text;
   }
 
   applyView();
@@ -681,7 +686,11 @@ const LAYERS = [
   { id: "chemins", key: "chemins", label: "Chemins" },
   { id: "points-interet", key: "pointsInteret", label: "Points d'intérêt" },
   { id: "zones-interdites", key: "zonesInterdites", label: "Zones interdites" },
-  { id: "etiquettes", key: "etiquettes", label: "Étiquettes" },
+];
+const LABEL_MODES = [
+  { key: "rien",   text: "Étiquettes : aucune" },
+  { key: "labels", text: "Étiquettes : libres + villages" },
+  { key: "tout",   text: "Étiquettes : toutes" },
 ];
 function buildToolbar() {
   const tb = $("toolbar");
@@ -697,6 +706,22 @@ function buildToolbar() {
     b.onclick = () => set(b.getAttribute("aria-pressed") !== "true");
     tb.appendChild(b);
   }
+  // étiquettes : 3 états (rien → labels → tout)
+  const et = document.createElement("button");
+  const setLabels = (mode) => {
+    const m = LABEL_MODES.find((m) => m.key === mode) || LABEL_MODES[2];
+    PLAN.display.etiquettes = m.key;
+    et.innerHTML = `<span class="dot"></span>${m.text}`;
+    et.setAttribute("aria-pressed", m.key === "tout" ? "true" : m.key === "labels" ? "mixed" : "false");
+    for (const x of LABEL_MODES) $("plan").classList.toggle("lbl-" + x.key, x.key === m.key);
+  };
+  const d0 = PLAN.display.etiquettes;
+  setLabels(d0 === false ? "rien" : d0 === true || d0 == null ? "tout" : d0);
+  et.onclick = () => {
+    const i = LABEL_MODES.findIndex((m) => m.key === PLAN.display.etiquettes);
+    setLabels(LABEL_MODES[(i + 1) % LABEL_MODES.length].key);
+  };
+  tb.appendChild(et);
   // surfaces (m²) sous le nom des zones
   const a = document.createElement("button");
   a.innerHTML = `<span class="dot"></span>Surfaces`;
