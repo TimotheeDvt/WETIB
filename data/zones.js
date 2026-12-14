@@ -38,6 +38,10 @@ PLAN.zones = [
   { id: "champ_rouge", type: "couchages", name: "Rouge", group: "rouge", color: "#ef4444",
     note: "Champ bleu · 65 × 20 m", tentes: 40, labelAt: [360,300],
     points: [[309,239],[286,268],[312,297],[339,312],[364,325],[379,332],[399,318],[420,330],[432,307],[413,307],[383,288],[354,264],[321,233]] },
+  { id: "distribution_rouge", type: "distribution", name: "Distribution Rouge", group: "rouge", color: "#14b8a6",
+    note: "Bouffe",
+    points: [[399,320],[376,335],[366,358],[401,368],[418,329]] },
+
 
 
   /* ================= VILLAGE BLEU - Puits ================= */
