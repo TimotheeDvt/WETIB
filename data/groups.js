@@ -8,7 +8,7 @@
    - personnes : (optionnel) nombre de personnes attendues, affiché dans la légende
    Sans points, le nom est placé au centre des zones membres (s'il y en a plusieurs). */
 PLAN.groups = [
-  { id: "farfa", name: "Farfa", note: "Sainte-Victoire", personnes: 179,  color: "#a3e635" },
+  { id: "farfa", name: "Farfa", note: "Sainte-Victoire", personnes: 100,  color: "#a3e635" },
     { id: "orange", name: "Orange", note: "Sainte-Baume", personnes: 368, color: "#f97316",
     points: [[297,436],[233,372],[202,464],[143,569],[135,591],[163,608],[156,651],[270,692],[317,726],[322,659],[314,575],[301,514],[305,447]]
   },
