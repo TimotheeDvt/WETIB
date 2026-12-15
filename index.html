@@ -403,6 +403,8 @@ const PLAN = {
    ========================================================================== */
 const NS = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);
+// Sécurité minimale : l'édition n'existe que si l'URL contient ?admin
+const IS_ADMIN = new URLSearchParams(location.search).has("admin");
 function S(tag, attrs = {}, parent) {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
@@ -855,7 +857,7 @@ function buildToolbar() {
   e.className = "edit"; e.id = "btnEdit"; e.setAttribute("aria-pressed", "false");
   e.textContent = "✎ Mode édition";
   e.onclick = () => setEdit(!editMode);
-  tb.appendChild(e);
+  if (IS_ADMIN) tb.appendChild(e);
   const r = document.createElement("button");
   r.textContent = "⤢ Vue entière";
   r.title = "Réinitialiser le zoom (touche 0)";
@@ -1067,7 +1069,7 @@ function svgPoint(evt) {
 }
 const isTouchDevice = () => matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 function setEdit(on) {
-  if (on && isTouchDevice()) return; // pas d'édition sur téléphone / tablette
+  if (on && (!IS_ADMIN || isTouchDevice())) return; // pas d'édition sans ?admin, ni sur téléphone / tablette
   editMode = on;
   $("btnEdit").setAttribute("aria-pressed", on);
   $("mapWrap").classList.toggle("editing", on);
