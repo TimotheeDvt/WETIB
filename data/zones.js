@@ -30,7 +30,7 @@ PLAN.zones = [
     points: [[482,312],[438,409],[475,442],[509,414],[504,370],[501,353],[500,347],[499,342],[499,339],[499,317]] },
 
   { id: "plaine_2", type: "animation", name: "Animation 2",
-    points: [[436,300],[398,383],[435,405],[479,310]] },
+    points: [[434,307],[398,383],[435,405],[479,311],[453,305]] },
 
 
   /* ================= VILLAGE ROUGE - Champ rouge ================= */
@@ -60,14 +60,14 @@ PLAN.zones = [
     points: [[389,496],[319,423],[314,437],[338,488],[367,537]] },
 
   { id: "puit_et_1", type: "couchages", name: "Puit Etendu 1", group: "bleu", tentes: 9,
-    points: [[260,309],[253,330],[324,382],[340,345]] },
+    points: [[259,304],[253,330],[324,382],[337,354]] },
 
   { id: "puit_et_2", type: "couchages", name: "Puit Etendu 2", group: "bleu", tentes: 7,
-    points: [[251,334],[235,356],[311,426],[320,382]] },
+    points: [[253,332],[236,362],[311,426],[323,384]] },
 
   { id: "puit_super_et", type: "couchages", name: "Puit Super Etendu", group: "bleu", tentes: 7,
     note: "Dessus grillage",
-    points: [[311,457],[310,514],[330,563],[360,541],[330,483]] },
+    points: [[315,450],[311,451],[310,458],[307,511],[328,558],[360,541],[330,483]] },
 
 
   /* ================= VILLAGE ORANGE - Sainte-Baume ================= */
@@ -97,7 +97,7 @@ PLAN.zones = [
 
   { id: "stvictoire_1", type: "couchages", name: "AEC",
     note: "Sainte-Victoire 1 · Arc-en-ciel",
-    points: [[503,318],[539,308],[539,334],[504,336]] },
+    points: [[503,318],[537,313],[539,334],[504,336]] },
 
   { id: "stvictoire_2", type: "couchages", name: "Farfa", group: "farfa", tentes: 10,
     note: "Sainte-Victoire 2 · 20 × 20 m",
@@ -134,13 +134,13 @@ PLAN.zones = [
   /* ================= ACCUEIL & PARKINGS ================= */
 
   { id: "parking_depose", type: "parking", name: "Dépose minute",
-    points: [[104,39],[138,56],[159,75],[125,112],[111,110],[81,80],[82,63]] },
+    points: [[99,34],[138,56],[157,76],[125,113],[122,116],[95,99],[81,80],[72,62]] },
 
   { id: "parking_1", type: "parking", name: "Parking",
     points: [[122,116],[157,76],[266,167],[271,187],[274,219],[266,235],[190,179]] },
 
   { id: "entree", type: "entree", name: "Entrée",
-    points: [[99,36],[111,31],[113,38],[100,39]] },
+    points: [[94,29],[108,26],[110,32],[98,34]] },
 
   { id: "emmargement", type: "logistique", name: "Emmargement",
     note: "Emmargement",
