@@ -714,7 +714,16 @@ function renderLegend() {
   const persTxt = (pers, places) => `<span title="personnes attendues"${pers > places ? ' style="color:#dc2626"' : ""}>${pers} pers.</span>`;
   const placedTents = PLAN.tents.filter((t) => !t.hidden);
   const orphans = placedTents.filter((t) => !t.zone).length;
-  const tentSw = (() => { const tt = tentType({}); return `<svg width="26" height="16" style="background:#57534e;border-radius:3px"><rect x="4" y="3" width="18" height="10" rx="1" fill="#d6d3d1" stroke="#111" stroke-width=".8"/><path d="M4,3H22L18,8H8Z" fill="#fff" fill-opacity=".45"/><path d="M4,13H22L18,8H8Z" fill="#000" fill-opacity=".25"/><path d="M22,5.2L19.2,8L22,10.8Z" fill="#0f172a" fill-opacity=".55"/></svg>`; })();
+  // vignette de tente, à l'échelle du plus grand type (max 18 × 10 px)
+  const tts = Object.values(PLAN.tentTypes);
+  const sc = Math.min(18 / Math.max(...tts.map((t) => t.length)), 10 / Math.max(...tts.map((t) => t.width)));
+  const tentSw = (tt) => {
+    const w = tt.length * sc, h = tt.width * sc, x0 = 13 - w / 2, x1 = 13 + w / 2, y0 = 8 - h / 2, y1 = 8 + h / 2, d = w * 0.22;
+    return `<svg width="26" height="16" style="background:#57534e;border-radius:3px"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="1" fill="#d6d3d1" stroke="#111" stroke-width=".8"/><path d="M${x0},${y0}H${x1}L${x1 - d},8H${x0 + d}Z" fill="#fff" fill-opacity=".45"/><path d="M${x0},${y1}H${x1}L${x1 - d},8H${x0 + d}Z" fill="#000" fill-opacity=".25"/><path d="M${x1},${y0 + h * 0.22}L${x1 - h * 0.28},8L${x1},${y1 - h * 0.22}Z" fill="#0f172a" fill-opacity=".55"/></svg>`;
+  };
+  const tentRows = Object.entries(PLAN.tentTypes)
+    .map(([k, tt]) => ({ tt, n: placedTents.filter((t) => tentType(t) === tt).length }))
+    .filter((r) => r.n);
   const campArea = PLAN.zones.filter((z) => z.type === "couchages").reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
   $("legend").innerHTML = `
     ${usedG.length ? "<h2>\"Villages\"</h2>" : ""}
@@ -724,7 +733,7 @@ function renderLegend() {
       <li>${swatchHatch()}<span>Zone interdite</span></li></ul>
     ${placedTents.length || totT.n ? `<h2>Tentes</h2>
     <ul class="legend-list">
-      ${placedTents.length ? `<li>${tentSw}<span>${tentType({}).label} (${tentType({}).length} × ${String(tentType({}).width).replace(".", ",")} m)</span><span class="count">×${placedTents.length} placées</span></li>` : ""}
+      ${tentRows.map(({ tt, n }) => `<li>${tentSw(tt)}<span>${tt.label} (${tt.length} × ${String(tt.width).replace(".", ",")} m)</span><span class="count">×${n} placées</span></li>`).join("")}
       ${orphans ? `<li><span style="color:#dc2626">⚠ ${orphans} tente${orphans > 1 ? "s" : ""} hors zone</span></li>` : ""}
       <li><span>Total</span><span class="count">${totT.n} tentes · <span title="places utiles, sans les places en trop d'un village (${totT.places} au total)">${totPlaces}p</span>${totPers ? " · " + persTxt(totPers, totPlaces) : ""}</span></li>
     </ul>` : ""}
