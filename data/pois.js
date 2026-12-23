@@ -22,5 +22,7 @@ PLAN.pois = [
   { type: "sanitaires", point: [410, 326], name: "Sanitaires Rouge", nombre: 5 },
   { type: "sanitaires", point: [475, 545], name: "Sanitaires Compa", nombre: 2 },
   { type: "sanitaires", point: [479, 430], name: "Sanitaires Centraux", nombre: 5 },
+  { type: "compost", point: [500, 485], name: "Compost" },
+  { type: "compost", point: [260, 478], name: "Compost" },
   { type: "electricite", point: [506, 346], name: "Arrivée électrique", hidden: true },
 ];
