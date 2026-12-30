@@ -9,7 +9,7 @@
    Sans points, le nom est placé au centre des zones membres (s'il y en a plusieurs). */
 PLAN.groups = [
   { id: "farfa", name: "Farfa", note: "Sainte-Victoire", personnes: 100,  color: "#a3e635" },
-    { id: "orange", name: "Orange", note: "Sainte-Baume", personnes: 368, color: "#f97316",
+    { id: "orange", name: "Orange", note: "Sainte-Baume", personnes: 368, color: "#f97316", labelAt: [430, 455],
     points: [[436,410],[372,474],[412,492],[430,501],[463,517],[569,565],[591,572],[608,544],[651,551],[692,437],[726,390],[659,385],[575,393],[514,406],[447,402]]
   },
   { id: "bleu",   name: "Bleu",  note: "Puits", personnes: 342,  color: "#3b82f6", labelAt : [430, 356],
