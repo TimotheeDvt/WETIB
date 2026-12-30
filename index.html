@@ -9,7 +9,7 @@
    CONFIGURATION DU PLAN - les listes (zones, chemins, points...)
    sont dans le dossier data/ : un fichier par liste.
    Coordonnées en pixels de la photo satellite (0,0 = coin haut-gauche,
-   707 × 735). Astuce : bouton « Mode édition » (ou touche E) puis clic
+   735 × 707). Astuce : bouton « Mode édition » (ou touche E) puis clic
    sur le plan → les coordonnées s'affichent dans la console (F12).
    ========================================================================== */
 const PLAN = {
@@ -25,13 +25,13 @@ const PLAN = {
 
   image: {
     src: null,             // null = photo intégrée en bas de ce fichier ; ou "satellite.png"
-    width: 707,
-    height: 735,
+    width: 735,
+    height: 707,
     saturation: 0.45,      // 1 = couleurs d'origine, 0 = noir & blanc
     brightness: 0.78,      // 1 = luminosité d'origine
   },
 
-  // Calibré sur Google Earth : [103,28] → [278,180] = 231,8 px pour 150 m → 150 / 231,8
+  // Calibré sur Google Earth : [28,604] → [180,429] = 231,8 px pour 150 m → 150 / 231,8
   metersPerPixel: 0.647,   // mètres par pixel de la photo (mode édition : mesure entre 2 clics)
   scaleBarMeters: 50,
 
@@ -147,7 +147,7 @@ const PLAN = {
     background: #fff; border-radius: 12px; overflow: hidden; position: relative;
     box-shadow: 0 1px 3px rgba(0,0,0,.15), 0 8px 24px rgba(0,0,0,.08);
     justify-self: center; width: 100%;
-    max-width: calc((100vh - 120px) * 707 / 735);
+    max-width: calc((100vh - 120px) * 735 / 707);
   }
   .map svg { display: block; width: 100%; height: auto; }
   .map svg { touch-action: none; user-select: none; }
@@ -265,7 +265,7 @@ const PLAN = {
     body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
     header { flex: none; }
     main { flex: 1; min-height: 0; container-type: size; grid-template-rows: 100%; }
-    .map { max-width: calc(100cqh * 707 / 735); }
+    .map { max-width: calc(100cqh * 735 / 707); }
     aside { max-height: 100%; overflow-y: auto; }
     aside.compact { padding: 10px 14px; }
     aside.compact h2 { margin: 10px 0 5px; }
@@ -498,7 +498,8 @@ function render() {
   // photo
   const photo = $("photo"); photo.innerHTML = "";
   const src = PLAN.image.src || "data:image/jpeg;base64," + $("satellite-data").textContent.trim();
-  S("image", { href: src, x: 0, y: 0, width: W, height: H, filter: "url(#photoFilter)", preserveAspectRatio: "none" }, photo);
+  // la photo source est orientée nord en haut : pivotée de 90° vers la gauche (entrée en bas à gauche)
+  S("image", { href: src, x: 0, y: 0, width: H, height: W, transform: `translate(0,${H}) rotate(-90)`, filter: "url(#photoFilter)", preserveAspectRatio: "none" }, photo);
 
   const gZ = $("zones"), gF = $("zones-interdites"), gC = $("chemins"), gP = $("points-interet"), gL = $("etiquettes");
   [gZ, gF, gC, gP, gL].forEach((g) => (g.innerHTML = ""));
@@ -646,8 +647,9 @@ function renderFurniture(W, H) {
   // Nord
   const n = S("g", { transform: `translate(${W - 34},${36})` }, g);
   S("circle", { r: 22, fill: "rgba(255,255,255,.92)", stroke: "#0f172a", "stroke-width": 1 }, n);
-  S("path", { d: "M0,-15 L7,6 L0,2 Z", fill: "#0f172a" }, n);
-  S("path", { d: "M0,-15 L-7,6 L0,2 Z", fill: "#94a3b8" }, n);
+  const arrow = S("g", { transform: "rotate(-90)" }, n); // le nord est à gauche
+  S("path", { d: "M0,-15 L7,6 L0,2 Z", fill: "#0f172a" }, arrow);
+  S("path", { d: "M0,-15 L-7,6 L0,2 Z", fill: "#94a3b8" }, arrow);
   S("text", { y: 14, "text-anchor": "middle", "dominant-baseline": "central", "font-size": 9, "font-weight": 800, fill: "#0f172a" }, n).textContent = "N";
   // Échelle
   const z = view ? zoomK() : 1;
@@ -746,7 +748,7 @@ function renderLegend() {
     <ul class="notes">${PLAN.notes.map((n) => `<li>${n}</li>`).join("")}</ul>
     ${(PLAN.meta.contacts || []).length ? `<h2>Contacts d'urgence</h2>
     <ul class="contacts">${PLAN.meta.contacts.map((c) => `<li><span>${c.label}</span><b>${c.value}</b></li>`).join("")}</ul>` : ""}
-    <div class="foot">${PLAN.meta.version} · ${PLAN.meta.date || new Date().toLocaleDateString("fr-FR")}<br>${campArea && showArea() ? `Surface couchages : ${fmtArea(campArea)} · ` : ""}Nord en haut · Fond : photo satellite</div>`;
+    <div class="foot">${PLAN.meta.version} · ${PLAN.meta.date || new Date().toLocaleDateString("fr-FR")}<br>${campArea && showArea() ? `Surface couchages : ${fmtArea(campArea)} · ` : ""}Nord à gauche · Fond : photo satellite</div>`;
   fitLegend();
 }
 
@@ -1385,7 +1387,7 @@ function updateCopyButtons() {
    Les lignes commentées (//) ne peuvent pas être conservées : utilisez  hidden: true  pour masquer un élément. */
 const FILE_HEADERS = {
   zones: `/* Zones (polygones colorés)
-   Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
+   Coordonnées en pixels de la photo (735 × 707). Mode édition : touche E.
 
    Champs :
      id       identifiant unique (utilisé par les tentes : data/tents.js → zone)
@@ -1418,13 +1420,13 @@ const FILE_HEADERS = {
    - personnes : (optionnel) nombre de personnes attendues, affiché dans la légende
    Sans points, le nom est placé au centre des zones membres (s'il y en a plusieurs). */`,
   forbidden: `/* Zones interdites (hachures rouges)
-   Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
+   Coordonnées en pixels de la photo (735 × 707). Mode édition : touche E.
    hidden (optionnel) : true = élément masqué (plutôt que de le commenter) */`,
   paths: `/* Chemins (smooth: courbe lissée passant par les points)
-   Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
+   Coordonnées en pixels de la photo (735 × 707). Mode édition : touche E.
    hidden (optionnel) : true = élément masqué (plutôt que de le commenter) */`,
   pois: `/* Points d'intérêt
-   Coordonnées en pixels de la photo (707 × 735). Mode édition : touche E.
+   Coordonnées en pixels de la photo (735 × 707). Mode édition : touche E.
    Format : { type: "eau", point: [x, y], name: "…", note: "…" }
    nombre (optionnel) : nombre d'unités à cet endroit (ex. 8 toilettes), compté dans la légende
    hidden (optionnel) : true = élément masqué (plutôt que de le commenter) */`,
