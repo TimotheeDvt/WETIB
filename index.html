@@ -485,39 +485,62 @@ function hull(pts) {
   };
   return half(s).concat(half(s.reverse()));
 }
+// points répartis tous les ~2 px le long du même tracé que pathD (calculés ici :
+// getPointAtLength du navigateur est beaucoup trop lent pour ça)
+function samplePath(pts, smooth) {
+  const out = [pts[0]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const n = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 2));
+    const curve = smooth && pts.length > 2;
+    for (let j = 1; j <= n; j++) {
+      const t = j / n, u = 1 - t;
+      out.push([0, 1].map((k) => !curve ? u * p1[k] + t * p2[k]
+        : u * u * u * p1[k] + 3 * u * u * t * (p1[k] + (p2[k] - p0[k]) / 6)
+          + 3 * u * t * t * (p2[k] - (p3[k] - p1[k]) / 6) + t * t * t * p2[k]));
+    }
+  }
+  return out;
+}
 // vue pompiers : les tracés qui doublent un tracé déjà dessiné sont fusionnés avec lui.
 // Renvoie une fonction à appeler chemin après chemin (le premier a la priorité), qui ne
 // renvoie que les portions nouvelles, raccordées au tracé existant.
 function pathMerger(tol) {
-  const done = []; // segments déjà dessinés [a, b]
+  // segments déjà dessinés, rangés par case de côté tol : on ne compare qu'avec les voisins
+  const grid = new Map();
+  const cell = (v) => Math.floor(v / tol);
+  const add = (a, b) => {
+    const key = cell((a[0] + b[0]) / 2) + "," + cell((a[1] + b[1]) / 2);
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push([a, b]);
+  };
   const nearest = ([x, y]) => {
     let best = null, dist = Infinity;
-    for (const [[ax, ay], [bx, by]] of done) {
-      const dx = bx - ax, dy = by - ay;
-      const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-      const d = Math.hypot(x - ax - k * dx, y - ay - k * dy);
-      if (d < dist) { dist = d; best = [ax + k * dx, ay + k * dy]; }
-    }
+    for (let i = cell(x) - 2; i <= cell(x) + 2; i++)
+      for (let j = cell(y) - 2; j <= cell(y) + 2; j++)
+        for (const [[ax, ay], [bx, by]] of grid.get(i + "," + j) || []) {
+          const dx = bx - ax, dy = by - ay;
+          const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+          const d = Math.hypot(x - ax - k * dx, y - ay - k * dy);
+          if (d < dist) { dist = d; best = [ax + k * dx, ay + k * dy]; }
+        }
     return { pt: best, dist };
   };
   return (p) => {
-    const el = S("path", { d: pathD(p.points, p.smooth) }, $("plan"));
-    const len = el.getTotalLength(), n = Math.max(1, Math.ceil(len / 2));
-    const pts = Array.from({ length: n + 1 }, (_, i) => { const q = el.getPointAtLength((len * i) / n); return [q.x, q.y]; });
-    el.remove();
+    const pts = samplePath(p.points, p.smooth), n = pts.length - 1;
     const free = pts.map((pt) => nearest(pt).dist > tol);
     const runs = [];
     for (let i = 0; i <= n; i++) {
       if (!free[i]) continue;
       const from = i;
       while (i < n && free[i + 1]) i++;
-      if ((i - from) * (len / n) < tol) continue; // petit écart sans importance
+      if ((i - from) * 2 < tol) continue; // petit écart sans importance
       const run = pts.slice(from, i + 1);
       if (from > 0) run.unshift(nearest(pts[from - 1]).pt);
       if (i < n) run.push(nearest(pts[i + 1]).pt);
       runs.push(run);
     }
-    for (const run of runs) for (let i = 1; i < run.length; i++) done.push([run[i - 1], run[i]]);
+    for (const run of runs) for (let i = 1; i < run.length; i++) add(run[i - 1], run[i]);
     return runs.map((run) => "M" + run.map((q) => q.map((v) => v.toFixed(1)).join(",")).join("L")).join("");
   };
 }
