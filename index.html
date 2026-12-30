@@ -56,6 +56,16 @@ const PLAN = {
     legende:         true,   // panneau de légende à droite
   },
 
+  /* ---------- Vue « Pompiers » (bouton 🚒, ou index.html?pompier) ----------
+     Uniquement les villages (contour + nom), les chemins d'une seule couleur et les
+     points d'intérêt listés ici (même ceux marqués hidden dans data/pois.js). */
+  pompiers: {
+    zones:     ["stvictoire_1"], // zones affichées en plus des villages (AEC)
+    pois:      ["entree", "rassemblement", "secours", "eau", "electricite"],
+    labels:    ["Entrée"],   // étiquettes libres (data/labels.js) à conserver
+    pathColor: "#ffffff",
+  },
+
   /* ---------- Types de zones (une couleur par type d'espace) ---------- */
   zoneTypes: {
     entree:       { label: "Entrée",       color: "#f8fafc" },
@@ -123,8 +133,9 @@ const PLAN = {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 12px 24px; padding: 14px 20px; background: var(--card); border-bottom: 1px solid var(--line);
   }
+  .titles { display: flex; align-items: baseline; gap: 10px; }
   .titles h1 { margin: 0; font-size: 26px; letter-spacing: .04em; font-weight: 800; }
-  .titles p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .titles p { margin: 0; color: var(--muted); font-size: 14px; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .toolbar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 6px; }
   .toolbar button {
@@ -194,6 +205,11 @@ const PLAN = {
   /* bouton « Étiquettes » à 3 états */
   #plan.lbl-rien #etiquettes, #plan.lbl-rien #super-zones-labels, #plan.lbl-rien .forbidden-labels { display: none; }
   #plan.lbl-labels .zone-label, #plan.lbl-labels .forbidden-labels { display: none; }
+  #plan.pompiers #tentes, #plan.pompiers #zones-interdites { display: none !important; }
+  #plan.pompiers #super-zones, #plan.pompiers #super-zones-labels, #plan.pompiers #chemins,
+  #plan.pompiers #points-interet, #plan.pompiers #etiquettes,
+  #plan.pompiers #zones, #plan.pompiers .zone-label { display: inline !important; }
+  .toolbar.pompiers button.layer { display: none; }
   .forbidden polygon { stroke: #dc2626; stroke-width: 2; fill: url(#hatch); }
   .poi { cursor: default; }
   .poi:hover circle { stroke-width: 3.5; }
@@ -452,6 +468,22 @@ function pathD(pts, smooth) {
   }
   return d;
 }
+let pompiers = new URLSearchParams(location.search).has("pompier"); // bouton « Pompiers »
+const poiShown = (p) => pompiers ? PLAN.pompiers.pois.includes(p.type) : !p.hidden;
+// enveloppe convexe : contour des villages qui n'ont pas de points dans data/groups.js
+function hull(pts) {
+  const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const h = [];
+    for (const p of list) {
+      while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+      h.push(p);
+    }
+    return h.slice(0, -1);
+  };
+  return half(s).concat(half(s.reverse()));
+}
 const showArea = () => PLAN.display.surfaces !== false; // bouton « Surfaces » : masque les m² partout
 const fmtArea = (px2) => {
   const m2 = Math.abs(px2) * mpp() ** 2;
@@ -481,6 +513,10 @@ function render() {
   $("title").textContent = PLAN.meta.title;
   $("subtitle").textContent = PLAN.meta.subtitle;
   document.title = PLAN.meta.title + " - Plan du site";
+  if (pompiers) {
+    $("subtitle").textContent = "Plan pompiers";
+    document.title = PLAN.meta.title + " - Plan pompiers";
+  }
 
   // defs : filtre photo, hachures, ombre
   const defs = $("defs");
@@ -507,7 +543,7 @@ function render() {
   // zones
   const zoneTips = {}; // infobulles des zones, réutilisées au survol des tentes
   for (const z of PLAN.zones) {
-    if (z.hidden) continue;
+    if (z.hidden || (pompiers && !PLAN.pompiers.zones.includes(z.id))) continue;
     const t = PLAN.zoneTypes[z.type] || { label: z.type, color: "#fff" };
     const grp = groupOf(z);
     const color = zoneColor(z);
@@ -531,13 +567,14 @@ function render() {
   gS.innerHTML = ""; gSL.innerHTML = "";
   for (const grp of PLAN.groups) {
     const members = PLAN.zones.filter((z) => z.group === grp.id && !z.hidden);
-    if (grp.points) {
-      const pts = grp.points.map((p) => p.join(",")).join(" ");
+    const outline = grp.points || (pompiers && members.length ? hull(members.flatMap((z) => z.points)) : null);
+    if (outline) {
+      const pts = outline.map((p) => p.join(",")).join(" ");
       const og = S("g", { class: "group-el hl-target", "data-group": grp.id, "data-coll": "groups", "data-idx": PLAN.groups.indexOf(grp) }, gS);
       S("polygon", { class: "group-casing", points: pts }, og);
       S("polygon", { class: "group-outline", points: pts, stroke: grp.color }, og);
     }
-    let pos = grp.labelAt || (grp.points ? centroid(grp.points) : null);
+    let pos = grp.labelAt || (outline ? centroid(outline) : null);
     if (!pos && members.length > 1) { // centre des zones membres, pondéré par la surface
       let A = 0, X = 0, Y = 0;
       for (const z of members) { const a = Math.abs(polyArea(z.points)), [cx, cy] = centroid(z.points); A += a; X += cx * a; Y += cy * a; }
@@ -599,7 +636,9 @@ function render() {
     if (p.hidden) continue;
     if (!layerOf[p.type]) { console.warn(`Chemin "${p.id}" : type inconnu "${p.type}"`); continue; }
     const { casings, strokes } = layerOf[p.type];
-    const t = PLAN.pathTypes[p.type];
+    const type = PLAN.pathTypes[p.type];
+    // vue pompiers : une seule couleur, trait plein
+    const t = pompiers ? { ...type, color: PLAN.pompiers.pathColor, casing: "#111111", dash: null, stripes: false } : type;
     const d = pathD(p.points, p.smooth);
     const common = { d, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" };
     S("path", { ...common, stroke: t.casing, "stroke-width": t.stripes ? t.width : t.width + 2.4, "stroke-opacity": t.stripes ? 1 : p.type === "pieton" ? 0.6 : 0.9 }, casings);
@@ -612,7 +651,7 @@ function render() {
 
   // points d'intérêt
   for (const p of PLAN.pois) {
-    if (p.hidden) continue;
+    if (!poiShown(p)) continue;
     const t = PLAN.poiTypes[p.type];
     if (!t) { console.warn(`Point "${p.name}" : type inconnu "${p.type}"`); continue; }
     const [x, y] = p.point || [p.x, p.y]; // point: [x, y]  (ancien format x:, y: accepté)
@@ -629,6 +668,7 @@ function render() {
 
   // étiquettes libres
   for (const l of PLAN.labels) {
+    if (pompiers && !PLAN.pompiers.labels.includes(l.text)) continue;
     const [x, y] = l.points || l.point || [l.x, l.y]; // points: [x, y]  (ancien format x:, y: accepté)
     S("text", {
       class: "lbl lbl-free", fill: l.color || "#fff", "font-size": l.size || 11,
@@ -703,7 +743,7 @@ function renderLegend() {
     return { g, n: members.length, area, tentes, places };
   }).filter((x) => x.n);
   const usedC = Object.entries(PLAN.pathTypes).filter(([k]) => count(PLAN.paths, k));
-  const usedP = Object.entries(PLAN.poiTypes).filter(([k]) => count(PLAN.pois, k));
+  const usedP = Object.entries(PLAN.poiTypes).filter(([k]) => PLAN.pois.some((p) => p.type === k && poiShown(p)));
   const totT = PLAN.zones.filter((z) => !z.hidden).map(zoneTents).reduce((a, t) => ({ n: a.n + t.n, places: a.places + t.places }), { n: 0, places: 0 });
   const totPers = PLAN.groups.reduce((s, g) => s + (g.personnes || 0), 0);
   // places utiles : dans chaque village, les places au-delà des personnes attendues ne comptent pas
@@ -730,8 +770,8 @@ function renderLegend() {
   const campArea = PLAN.zones.filter((z) => z.type === "couchages").reduce((s, z) => s + Math.abs(polyArea(z.points)), 0);
   $("legend").innerHTML = `
     ${usedG.length ? "<h2>\"Villages\"</h2>" : ""}
-    <ul class="legend-list">${usedG.map(({ g, n, area, tentes, places }) => `<li class="clickable" data-fk="g:${g.id}">${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes ? `${tentes} tentes · ${places}p` : "", g.personnes ? persTxt(g.personnes, places) : "", showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
-    <h2>Espaces</h2>
+    <ul class="legend-list">${usedG.map(({ g, n, area, tentes, places }) => `<li class="clickable" data-fk="g:${g.id}">${swatchZone(g.color)}<span>${g.name}${g.note ? `<small class="gnote">${g.note}</small>` : ""}</span><span class="count">${[tentes && !pompiers ? `${tentes} tentes · ${places}p` : "", g.personnes ? (pompiers ? `${g.personnes} pers.` : persTxt(g.personnes, places)) : "", !pompiers && showArea() ? fmtArea(area) : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
+    ${pompiers ? "" : `<h2>Espaces</h2>
     <ul class="legend-list">${usedZ.map(([k, t]) => `<li class="clickable" data-fk="t:${k}">${swatchZone(t.color)}<span>${t.label}</span><span class="count">${count(PLAN.zones, k) > 1 ? "×" + count(PLAN.zones, k) : ""}</span></li>`).join("")}
       <li>${swatchHatch()}<span>Zone interdite</span></li></ul>
     ${placedTents.length || totT.n ? `<h2>Tentes</h2>
@@ -739,16 +779,18 @@ function renderLegend() {
       ${tentRows.map(({ tt, n }) => `<li>${tentSw(tt)}<span>${tt.label} (${tt.length} × ${String(tt.width).replace(".", ",")} m)</span><span class="count">×${n} placées</span></li>`).join("")}
       ${orphans ? `<li><span style="color:#dc2626">⚠ ${orphans} tente${orphans > 1 ? "s" : ""} hors zone</span></li>` : ""}
       <li><span>Total</span><span class="count">${totT.n} tentes · <span title="places utiles, sans les places en trop d'un village (${totT.places} au total)">${totPlaces}p</span>${totPers ? " · " + persTxt(totPers, totPlaces) : ""}</span></li>
-    </ul>` : ""}
+    </ul>` : ""}`}
     ${usedC.length ? "<h2>Circulations</h2>" : ""}
-    <ul class="legend-list">${usedC.map(([, t]) => `<li>${swatchLine(t)}<span>${t.label}</span></li>`).join("")}</ul>
+    <ul class="legend-list">${(pompiers && usedC.length
+      ? [["", { ...PLAN.pathTypes.vehicule, label: "Chemins et accès", color: PLAN.pompiers.pathColor, casing: "#111111", dash: null }]]
+      : usedC).map(([, t]) => `<li>${swatchLine(t)}<span>${t.label}</span></li>`).join("")}</ul>
     ${usedP.length ? `<h2>Points d'intérêt</h2>` : ""}
-    <ul class="legend-list poi-grid">${usedP.map(([k, t]) => `<li class="clickable" data-poi="${k}">${swatchPoi(t)}<span>${t.label}</span><span class="count">×${PLAN.pois.filter((p) => p.type === k && !p.hidden).reduce((n, p) => n + poiN(p), 0)}</span></li>`).join("")}</ul>
+    <ul class="legend-list poi-grid">${usedP.map(([k, t]) => `<li class="clickable" data-poi="${k}">${swatchPoi(t)}<span>${t.label}</span><span class="count">×${PLAN.pois.filter((p) => p.type === k && poiShown(p)).reduce((n, p) => n + poiN(p), 0)}</span></li>`).join("")}</ul>
     ${PLAN.notes.length ? "<h2>À confirmer</h2>" : ""}
     <ul class="notes">${PLAN.notes.map((n) => `<li>${n}</li>`).join("")}</ul>
     ${(PLAN.meta.contacts || []).length ? `<h2>Contacts d'urgence</h2>
     <ul class="contacts">${PLAN.meta.contacts.map((c) => `<li><span>${c.label}</span><b>${c.value}</b></li>`).join("")}</ul>` : ""}
-    <div class="foot">${PLAN.meta.version} · ${PLAN.meta.date || new Date().toLocaleDateString("fr-FR")}<br>${campArea && showArea() ? `Surface couchages : ${fmtArea(campArea)} · ` : ""}Nord à gauche · Fond : photo satellite</div>`;
+    <div class="foot">${PLAN.meta.version} · ${PLAN.meta.date || new Date().toLocaleDateString("fr-FR")}<br>${!pompiers && campArea && showArea() ? `Surface couchages : ${fmtArea(campArea)} · ` : ""}Nord à gauche · Fond : photo satellite</div>`;
   fitLegend();
 }
 
@@ -812,6 +854,14 @@ const LABEL_MODES = [
   { key: "labels", text: "Étiquettes : libres + villages" },
   { key: "tout",   text: "Étiquettes : toutes" },
 ];
+function setPompiers(on, redraw = true) {
+  pompiers = on;
+  $("btnPompiers").setAttribute("aria-pressed", on);
+  $("plan").classList.toggle("pompiers", on);
+  $("toolbar").classList.toggle("pompiers", on); // masque les boutons de calques sans effet
+  lockedFocus.clear(); poiSolo.clear(); hoverFocus = null;
+  if (redraw) render();
+}
 function buildToolbar() {
   const tb = $("toolbar");
   for (const l of LAYERS) {
@@ -823,6 +873,7 @@ function buildToolbar() {
       $("plan").classList.toggle("hide-" + l.id, !on);
     };
     set(PLAN.display[l.key] !== false);
+    if (l.id !== "photo") b.classList.add("layer");
     b.onclick = () => set(b.getAttribute("aria-pressed") !== "true");
     tb.appendChild(b);
   }
@@ -841,6 +892,7 @@ function buildToolbar() {
     const i = LABEL_MODES.findIndex((m) => m.key === PLAN.display.etiquettes);
     setLabels(LABEL_MODES[(i + 1) % LABEL_MODES.length].key);
   };
+  et.classList.add("layer");
   tb.appendChild(et);
   // surfaces (m²) sous le nom des zones
   const a = document.createElement("button");
@@ -851,6 +903,7 @@ function buildToolbar() {
     a.setAttribute("aria-pressed", PLAN.display.surfaces);
     render();
   };
+  a.classList.add("layer");
   tb.appendChild(a);
   // légende
   const lg = document.createElement("button");
@@ -866,6 +919,13 @@ function buildToolbar() {
   setLegend(PLAN.display.legende !== false);
   lg.onclick = () => setLegend(!PLAN.display.legende);
   tb.appendChild(lg);
+  // vue pompiers
+  const fire = document.createElement("button");
+  fire.innerHTML = `<span class="dot"></span>🚒 Pompiers`;
+  fire.id = "btnPompiers";
+  fire.onclick = () => setPompiers(!pompiers);
+  tb.appendChild(fire);
+  setPompiers(pompiers, false);
   tb.appendChild(Object.assign(document.createElement("span"), { className: "sep" }));
   const e = document.createElement("button");
   e.className = "edit"; e.id = "btnEdit"; e.setAttribute("aria-pressed", "false");
@@ -1083,6 +1143,7 @@ function svgPoint(evt) {
 }
 const isTouchDevice = () => matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 function setEdit(on) {
+  if (on && pompiers) setPompiers(false);
   if (on && (!IS_ADMIN || isTouchDevice())) return; // pas d'édition sans ?admin, ni sur téléphone / tablette
   editMode = on;
   $("btnEdit").setAttribute("aria-pressed", on);
