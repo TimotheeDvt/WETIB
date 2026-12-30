@@ -64,6 +64,7 @@ const PLAN = {
     pois:      ["entree", "rassemblement", "secours", "eau", "electricite"],
     labels:    ["Entrée"],   // étiquettes libres (data/labels.js) à conserver
     pathColor: "#ffffff",
+    mergeDistance: 10, // px : deux chemins plus proches que ça sont dessinés comme un seul
   },
 
   /* ---------- Types de zones (une couleur par type d'espace) ---------- */
@@ -484,6 +485,42 @@ function hull(pts) {
   };
   return half(s).concat(half(s.reverse()));
 }
+// vue pompiers : les tracés qui doublent un tracé déjà dessiné sont fusionnés avec lui.
+// Renvoie une fonction à appeler chemin après chemin (le premier a la priorité), qui ne
+// renvoie que les portions nouvelles, raccordées au tracé existant.
+function pathMerger(tol) {
+  const done = []; // segments déjà dessinés [a, b]
+  const nearest = ([x, y]) => {
+    let best = null, dist = Infinity;
+    for (const [[ax, ay], [bx, by]] of done) {
+      const dx = bx - ax, dy = by - ay;
+      const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(x - ax - k * dx, y - ay - k * dy);
+      if (d < dist) { dist = d; best = [ax + k * dx, ay + k * dy]; }
+    }
+    return { pt: best, dist };
+  };
+  return (p) => {
+    const el = S("path", { d: pathD(p.points, p.smooth) }, $("plan"));
+    const len = el.getTotalLength(), n = Math.max(1, Math.ceil(len / 2));
+    const pts = Array.from({ length: n + 1 }, (_, i) => { const q = el.getPointAtLength((len * i) / n); return [q.x, q.y]; });
+    el.remove();
+    const free = pts.map((pt) => nearest(pt).dist > tol);
+    const runs = [];
+    for (let i = 0; i <= n; i++) {
+      if (!free[i]) continue;
+      const from = i;
+      while (i < n && free[i + 1]) i++;
+      if ((i - from) * (len / n) < tol) continue; // petit écart sans importance
+      const run = pts.slice(from, i + 1);
+      if (from > 0) run.unshift(nearest(pts[from - 1]).pt);
+      if (i < n) run.push(nearest(pts[i + 1]).pt);
+      runs.push(run);
+    }
+    for (const run of runs) for (let i = 1; i < run.length; i++) done.push([run[i - 1], run[i]]);
+    return runs.map((run) => "M" + run.map((q) => q.map((v) => v.toFixed(1)).join(",")).join("L")).join("");
+  };
+}
 const showArea = () => PLAN.display.surfaces !== false; // bouton « Surfaces » : masque les m² partout
 const fmtArea = (px2) => {
   const m2 = Math.abs(px2) * mpp() ** 2;
@@ -632,14 +669,19 @@ function render() {
     const lt = S("g", { class: "path-type-" + type }, gC);
     layerOf[type] = { casings: S("g", { class: "casings" }, lt), strokes: S("g", { class: "strokes" }, lt) };
   }
-  for (const p of PLAN.paths) {
+  // vue pompiers : priorité aux routes, puis véhicules, secours, piétons
+  const merge = pompiers ? pathMerger(PLAN.pompiers.mergeDistance) : null;
+  const rank = Object.keys(PLAN.pathTypes);
+  const paths = merge ? [...PLAN.paths].sort((a, b) => rank.indexOf(a.type) - rank.indexOf(b.type)) : PLAN.paths;
+  for (const p of paths) {
     if (p.hidden) continue;
     if (!layerOf[p.type]) { console.warn(`Chemin "${p.id}" : type inconnu "${p.type}"`); continue; }
-    const { casings, strokes } = layerOf[p.type];
+    const { casings, strokes } = layerOf[merge ? rank[0] : p.type];
     const type = PLAN.pathTypes[p.type];
     // vue pompiers : une seule couleur, trait plein
-    const t = pompiers ? { ...type, color: PLAN.pompiers.pathColor, casing: "#111111", dash: null, stripes: false } : type;
-    const d = pathD(p.points, p.smooth);
+    const t = pompiers ? { ...type, color: PLAN.pompiers.pathColor, casing: "#111111", dash: null, stripes: false, width: p.type === "route" ? type.width : 4 } : type;
+    const d = merge ? merge(p) : pathD(p.points, p.smooth);
+    if (!d) continue; // entièrement confondu avec un autre chemin
     const common = { d, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" };
     S("path", { ...common, stroke: t.casing, "stroke-width": t.stripes ? t.width : t.width + 2.4, "stroke-opacity": t.stripes ? 1 : p.type === "pieton" ? 0.6 : 0.9 }, casings);
     const g = S("g", { id: "chemin-" + p.id, "data-coll": "paths", "data-idx": PLAN.paths.indexOf(p) }, strokes);
